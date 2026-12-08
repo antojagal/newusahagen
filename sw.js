@@ -1,5 +1,5 @@
-const CACHE_VERSION = 'usaha-gen-z-v2.0.0';
-const SHELL_ASSETS = [
+const CACHE_NAME = 'usaha-gen-z-v3';
+const PRECACHE_URLS = [
   './',
   './index.html',
   './manifest.json',
@@ -19,12 +19,9 @@ const SHELL_ASSETS = [
 
 self.addEventListener('install', event => {
   event.waitUntil(
-    caches.open(CACHE_VERSION)
-      .then(cache => cache.addAll(SHELL_ASSETS))
+    caches.open(CACHE_NAME)
+      .then(cache => cache.addAll(PRECACHE_URLS))
       .then(() => self.skipWaiting())
-      .catch(err => {
-        console.warn('[SW] Gagal menyimpan sebagian aset cache saat install:', err.message);
-      })
   );
 });
 
@@ -32,43 +29,27 @@ self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
       .then(keys => Promise.all(
-        keys.filter(key => key !== CACHE_VERSION).map(oldKey => caches.delete(oldKey))
+        keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key))
       ))
       .then(() => self.clients.claim())
-      .catch(err => {
-        console.warn('[SW] Gagal membersihkan cache lama:', err.message);
-      })
   );
 });
 
 self.addEventListener('fetch', event => {
-  const req = event.request;
-  if (req.method !== 'GET') return;
+  if (event.request.method !== 'GET') return;
+  const reqUrl = new URL(event.request.url);
+  if (reqUrl.origin !== self.location.origin) return;
 
-  const url = new URL(req.url);
-  if (url.origin !== self.location.origin) {
-    return;
-  }
-
+  // Network-first so GitHub Pages pushes always load fresh HTML/JS/CSS, with offline cache fallback
   event.respondWith(
-    caches.match(req).then(cached => {
-      const networkFetch = fetch(req)
-        .then(res => {
-          if (res && res.status === 200 && res.type === 'basic') {
-            const copy = res.clone();
-            caches.open(CACHE_VERSION)
-              .then(cache => cache.put(req, copy))
-              .catch(err => console.warn('[SW] Gagal update cache:', err.message));
-          }
-          return res;
-        })
-        .catch(err => {
-          if (cached) return cached;
-          console.warn('[SW] Permintaan gagal saat offline:', req.url, err.message);
-          return caches.match('./index.html');
-        });
-
-      return cached || networkFetch;
-    })
+    fetch(event.request)
+      .then(networkRes => {
+        if (networkRes && networkRes.status === 200) {
+          const copy = networkRes.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy)).catch(() => {});
+        }
+        return networkRes;
+      })
+      .catch(() => caches.match(event.request).then(cached => cached || caches.match('./index.html')))
   );
 });
