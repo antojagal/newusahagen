@@ -565,6 +565,23 @@
   }
 
   /* -------------------- ADMIN CONFIG & BRANDING -------------------- */
+  function updateBrowserIcons(logoImg, logoText, brandTitle) {
+    if (brandTitle) {
+      document.title = `${brandTitle} — Enterprise Finance`;
+    }
+    let iconHref = '';
+    if (logoImg && F.isSafeImageSrc(logoImg)) {
+      iconHref = logoImg;
+    } else {
+      const safeText = F.escapeHTML(String(logoText || 'GZ').slice(0, 5));
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#2F6B55"/><text x="32" y="40" font-family="sans-serif" font-size="24" font-weight="800" fill="#ffffff" text-anchor="middle">${safeText}</text></svg>`;
+      iconHref = 'data:image/svg+xml,' + encodeURIComponent(svg);
+    }
+    document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]').forEach(link => {
+      link.setAttribute('href', iconHref);
+    });
+  }
+
   function loadAdminConfigUI() {
     const s = state.settings || Storage.DEFAULT_SETTINGS;
     const adminName = s.adminName || Storage.DEFAULT_SETTINGS.adminName;
@@ -584,6 +601,7 @@
 
     const logoHTML = logoImage ? `<img src="${logoImage}" alt="Logo">` : F.escapeHTML(logoText);
     $('sidebarBrandMark').innerHTML = logoHTML;
+    updateBrowserIcons(logoImg, logoText, brandTitle);
     $('adminLogoPreview').innerHTML = logoHTML;
     if ($('adminSignaturePreview')) {
       $('adminSignaturePreview').innerHTML = `<img src="${adminSig}" alt="Preview Tanda Tangan">`;
@@ -1954,6 +1972,21 @@
     // Admin Tab
     $('adminForm').addEventListener('submit', saveAdminConfig);
     $('btnUploadLogo').addEventListener('click', () => $('logoImageInput').click());
+    if ($('logoImageInput')) {
+      $('logoImageInput').addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          const dataUrl = await readFileAsDataUrl(file);
+          if (F.isSafeImageSrc(dataUrl) && $('adminLogoPreview')) {
+            $('adminLogoPreview').innerHTML = `<img src="${dataUrl}" alt="Preview Logo">`;
+          }
+        } catch (err) {
+          showNotification('Gagal', err.message);
+          e.target.value = '';
+        }
+      });
+    }
     $('btnResetLogo').addEventListener('click', () => clearAdminAsset('logoImage'));
     $('btnUploadSignature').addEventListener('click', () => $('adminSignatureInput').click());
     $('btnResetSignature').addEventListener('click', () => clearAdminAsset('adminSignature'));

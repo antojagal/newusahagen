@@ -153,12 +153,13 @@
     const uid = authInstance.currentUser.uid;
     const userRef = dbInstance.collection('users').doc(uid);
 
-    // Save meta + months + non-secret settings (never push raw geminiApiKey or firebaseConfig unnecessarily? Keep settings synced safely)
-    const safeSettings = Object.assign({}, localState.settings || {});
+    const sanitize = val => JSON.parse(JSON.stringify(val === undefined ? null : val));
+    const safeSettings = sanitize(localState.settings || {});
     delete safeSettings.geminiApiKey;
+    delete safeSettings.firebaseConfig;
 
     await userRef.collection('meta').doc('appState').set({
-      months: Array.isArray(localState.months) ? localState.months : [],
+      months: sanitize(Array.isArray(localState.months) ? localState.months : []),
       settings: safeSettings,
       updatedAt: new Date().toISOString()
     }, { merge: true });
@@ -175,7 +176,7 @@
       }
     });
     (localState.loans || []).forEach(loan => {
-      batch.set(loansCol.doc(String(loan.id)), loan);
+      batch.set(loansCol.doc(String(loan.id)), sanitize(loan));
     });
     await batch.commit();
 
