@@ -259,7 +259,7 @@
 
     try {
       global.localStorage.setItem('theme', memoryCache.settings.theme || 'light');
-      global.localStorage.setItem('gz_pin', memoryCache.settings.pin || DEFAULT_SETTINGS.pin);
+      global.localStorage.removeItem('gz_pin');
       global.localStorage.setItem('gz_sidebar_collapsed', memoryCache.settings.sidebarCollapsed ? '1' : '0');
     } catch (err) {
       console.warn('[GZStorage] Sinkronisasi preferensi UI gagal:', err.message);
@@ -278,7 +278,7 @@
       const norm = getFinance().normalizeMonthLabel(loan.bulan);
       if (norm && !list.includes(norm)) list.push(norm);
     });
-    return list;
+    return getFinance().sortMonths(list);
   }
 
   function renumberMonthLoans(loans, targetMonth) {
@@ -288,6 +288,48 @@
       counter += 1;
       return Object.assign({}, item, { no: counter });
     });
+  }
+
+  async function hashPinSHA256(pin) {
+    const clean = String(pin || '').trim();
+    if (!clean) return '';
+    if (global.crypto && global.crypto.subtle && global.TextEncoder) {
+      const buf = new global.TextEncoder().encode('GZ_SALT_V1:' + clean);
+      const digest = await global.crypto.subtle.digest('SHA-256', buf);
+      return 'sha256:' + Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+    return 'plain:' + clean;
+  }
+
+  async function verifyPinAgainstSettings(entered, settings) {
+    const clean = String(entered || '').trim();
+    const s = settings || DEFAULT_SETTINGS;
+    if (s.pinHash && String(s.pinHash).startsWith('sha256:')) {
+      const hashed = await hashPinSHA256(clean);
+      return hashed === s.pinHash;
+    }
+    const fallbackPin = s.pin || DEFAULT_SETTINGS.pin;
+    return clean === fallbackPin;
+  }
+
+  async function applyCloudSnapshot(cloudData) {
+    const F = getFinance();
+    const state = await ensureState();
+    const mergedSettings = Object.assign({}, DEFAULT_SETTINGS, state.settings, cloudData.settings || {}, {
+      geminiApiKey: state.settings.geminiApiKey || '',
+      firebaseConfig: state.settings.firebaseConfig || null
+    });
+    state.loans = Array.isArray(cloudData.loans)
+      ? cloudData.loans.map((l, idx) => F.normalizeLoanRecord(l, idx + 1))
+      : state.loans;
+    state.months = syncMonthsWithLoans(cloudData.months || state.months, state.loans);
+    state.settings = mergedSettings;
+    state.meta = Object.assign({}, state.meta, {
+      pendingSync: false,
+      lastCloudSyncAt: new Date().toISOString()
+    });
+    await persistAllState(state);
+    return getAppData();
   }
 
   async function init() {

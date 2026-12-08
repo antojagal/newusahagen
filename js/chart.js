@@ -55,12 +55,12 @@
     ctx.clearRect(0, 0, cssWidth, cssHeight);
 
     const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-    const textColor = isDark ? '#87a394' : '#547160';
-    const strongText = isDark ? '#f0f7f3' : '#112218';
-    const gridColor = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(17, 34, 24, 0.08)';
-    const barFill = isDark ? 'rgba(52, 211, 153, 0.28)' : 'rgba(16, 185, 129, 0.22)';
-    const barBorder = '#10b981';
-    const lineColor = isDark ? '#34d399' : '#047857';
+    const textColor = isDark ? '#8EA89B' : '#64746E';
+    const strongText = isDark ? '#EDF4F0' : '#18221E';
+    const gridColor = isDark ? 'rgba(237, 244, 240, 0.08)' : 'rgba(24, 34, 30, 0.07)';
+    const barFill = isDark ? 'rgba(78, 168, 133, 0.30)' : 'rgba(47, 107, 85, 0.22)';
+    const barBorder = isDark ? '#4EA885' : '#2F6B55';
+    const lineColor = isDark ? '#F28B80' : '#F08074';
 
     const items = lastState.series || [];
     if (!items.length) {

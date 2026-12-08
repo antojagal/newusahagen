@@ -6,12 +6,30 @@
   'use strict';
 
   const $ = id => document.getElementById(id);
+
+  function safeLocalGet(key) {
+    try { return global.localStorage.getItem(key); } catch (_) { return null; }
+  }
+  function safeLocalSet(key, val) {
+    try { global.localStorage.setItem(key, val); } catch (_) {}
+  }
+  function safeLocalRemove(key) {
+    try { global.localStorage.removeItem(key); } catch (_) {}
+  }
+  function safeSessionGet(key) {
+    try { return global.sessionStorage.getItem(key); } catch (_) { return null; }
+  }
+  function safeSessionSet(key, val) {
+    try { global.sessionStorage.setItem(key, val); } catch (_) {}
+  }
   const F = global.GZFinance;
   const Storage = global.GZStorage;
   const Scheduler = global.GZScheduler;
   const Chart = global.GZChart;
   const Receipt = global.GZReceipt;
   const Gemini = global.GZGemini;
+  const Firebase = global.GZFirebase;
+  const MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
 
   const state = {
     loans: [],
@@ -28,7 +46,8 @@
     notifTimeout: null,
     aiHistory: [],
     isAIProcessing: false,
-    activeReceiptItem: null
+    activeReceiptItem: null,
+    privacyMasked: false
   };
 
   /* -------------------- NOTIFICATIONS & CLIPBOARD -------------------- */
@@ -152,6 +171,7 @@
     Object.keys(views).forEach(v => {
       if ($(`section-${v}`)) $(`section-${v}`).style.display = v === view ? 'block' : 'none';
       if ($(`nav-${v}`)) $(`nav-${v}`).classList.toggle('active', v === view);
+      if ($(`top-nav-${v}`)) $(`top-nav-${v}`).classList.toggle('active', v === view);
       if ($(`mb-nav-${v}`)) $(`mb-nav-${v}`).classList.toggle('active', v === view);
     });
     if (views[view]) {
@@ -168,6 +188,7 @@
     if (view === 'admin') {
       renderAdminPanelDetails();
     }
+    global.requestAnimationFrame(observeScrollReveal);
   }
 
   /* -------------------- PIN GATE & CAT MASCOT -------------------- */
@@ -224,6 +245,90 @@
     }
   }
 
+  /* -------------------- SKELETON, SCROLL FADE-IN & DOWNLOAD ANIMATIONS -------------------- */
+  let scrollObserver = null;
+
+  function renderSkeletonState() {
+    const tbody = $('loanTableBody');
+    if (tbody) {
+      tbody.innerHTML = Array.from({ length: 4 }).map(() => `
+        <tr>
+          <td class="col-center"><span class="skeleton-line sm" style="margin:auto;"></span></td>
+          <td><span class="skeleton-line md"></span></td>
+          <td><span class="skeleton-line md"></span></td>
+          <td><span class="skeleton-line sm"></span></td>
+          <td><span class="skeleton-line sm"></span></td>
+          <td><span class="skeleton-line md"></span></td>
+          <td><span class="skeleton-line md"></span></td>
+          <td><span class="skeleton-line sm"></span></td>
+          <td><span class="skeleton-line md"></span></td>
+          <td><span class="skeleton-line sm"></span></td>
+          <td><span class="skeleton-line md"></span></td>
+        </tr>
+      `).join('');
+    }
+    const mobileList = $('mobileLoanList');
+    if (mobileList) {
+      mobileList.innerHTML = Array.from({ length: 3 }).map(() => `
+        <div class="skeleton-card">
+          <div style="display:flex; justify-content:space-between; gap:12px;">
+            <span class="skeleton-line lg"></span>
+            <span class="skeleton-line sm" style="width:24%;"></span>
+          </div>
+          <span class="skeleton-line md"></span>
+          <span class="skeleton-line sm"></span>
+        </div>
+      `).join('');
+    }
+  }
+
+  function observeScrollReveal() {
+    const targets = document.querySelectorAll('.kpi-card, .panel, .m-loan-card, #loanTableBody tr');
+    if (!targets.length) return;
+
+    if (!('IntersectionObserver' in global)) {
+      targets.forEach(el => el.classList.add('is-visible'));
+      return;
+    }
+
+    if (!scrollObserver) {
+      scrollObserver = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible');
+            scrollObserver.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.06, rootMargin: '0px 0px -20px 0px' });
+    }
+
+    targets.forEach((el, idx) => {
+      if (!el.classList.contains('fade-in-scroll')) {
+        el.classList.add('fade-in-scroll');
+        const stagger = (idx % 4) + 1;
+        el.classList.add(`stagger-${stagger}`);
+      }
+      if (!el.classList.contains('is-visible')) {
+        scrollObserver.observe(el);
+      }
+    });
+  }
+
+  function animateDownloadButton(btn, doneLabel) {
+    if (!btn) return;
+    const origHTML = btn.innerHTML;
+    btn.classList.add('btn-downloading');
+    global.setTimeout(() => {
+      btn.classList.remove('btn-downloading');
+      btn.classList.add('btn-download-done');
+      if (doneLabel) btn.textContent = doneLabel;
+      global.setTimeout(() => {
+        btn.classList.remove('btn-download-done');
+        btn.innerHTML = origHTML;
+      }, 1500);
+    }, 450);
+  }
+
   function updatePinDots(status) {
     for (let i = 0; i < 6; i++) {
       const dot = $(`dot-${i}`);
@@ -233,6 +338,142 @@
       else if (status === 'success') dot.classList.add('success');
       else if (i < state.enteredPin.length) dot.classList.add('active');
     }
+    const directInput = $('pinDirectInput');
+    if (directInput && directInput.value !== state.enteredPin) {
+      directInput.value = state.enteredPin;
+    }
+  }
+
+  /* -------------------- BIOMETRIC (WEBAUTHN FINGERPRINT / FACE) -------------------- */
+  const BIO_STORAGE_KEY = 'gz_biometric_cred_id';
+
+  function bufToBase64Url(buf) {
+    const bytes = new Uint8Array(buf);
+    let bin = '';
+    bytes.forEach(b => { bin += String.fromCharCode(b); });
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  function base64UrlToBuf(str) {
+    const pad = str.length % 4 === 0 ? '' : '='.repeat(4 - (str.length % 4));
+    const b64 = (str + pad).replace(/-/g, '+').replace(/_/g, '/');
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes.buffer;
+  }
+
+  function isWebAuthnAvailable() {
+    return Boolean(global.PublicKeyCredential && navigator.credentials && typeof navigator.credentials.create === 'function');
+  }
+
+  function updateBiometricUI() {
+    const credId = safeLocalGet(BIO_STORAGE_KEY);
+    const badge = $('biometricStatusBadge');
+    const removeBtn = $('btnRemoveBiometric');
+    const loginBtnText = $('btnBiometricLoginText');
+    if (badge) {
+      badge.textContent = credId ? 'Aktif di Perangkat Ini' : (isWebAuthnAvailable() ? 'Belum Diatur' : 'Butuh HTTPS / HP');
+    }
+    if (removeBtn) {
+      removeBtn.style.display = credId ? 'inline-flex' : 'none';
+    }
+    if (loginBtnText) {
+      loginBtnText.textContent = credId
+        ? 'Masuk dengan Sidik Jari / Wajah'
+        : 'Sidik Jari / Wajah (Aktifkan di Admin)';
+    }
+  }
+
+  async function registerBiometric() {
+    if (!isWebAuthnAvailable()) {
+      showNotification('Tidak Didukung', 'Browser atau lingkungan ini belum mendukung WebAuthn (gunakan HTTPS / GitHub Pages).');
+      return;
+    }
+    try {
+      const challenge = new Uint8Array(32);
+      crypto.getRandomValues(challenge);
+      const userId = new Uint8Array(16);
+      crypto.getRandomValues(userId);
+      const cred = await navigator.credentials.create({
+        publicKey: {
+          challenge,
+          rp: { name: (state.settings && state.settings.brandTitle) || 'Usaha GEN Z' },
+          user: {
+            id: userId,
+            name: 'admin@usahagenz.local',
+            displayName: (state.settings && state.settings.adminName) || 'Admin Usaha GEN Z'
+          },
+          pubKeyCredParams: [
+            { type: 'public-key', alg: -7 },
+            { type: 'public-key', alg: -257 }
+          ],
+          authenticatorSelection: {
+            authenticatorAttachment: 'platform',
+            userVerification: 'required'
+          },
+          timeout: 60000
+        }
+      });
+      if (cred && cred.rawId) {
+        safeLocalSet(BIO_STORAGE_KEY, bufToBase64Url(cred.rawId));
+        updateBiometricUI();
+        await Storage.addSecurityLog('BIOMETRIC_ENABLED', 'Sidik jari / verifikasi muka diaktifkan di perangkat ini.');
+        showNotification('Biometrik Aktif', 'Sidik jari / verifikasi muka berhasil didaftarkan.');
+      }
+    } catch (err) {
+      showNotification('Gagal Daftar Biometrik', 'Pastikan dibuka lewat HTTPS (GitHub Pages/APK) dan izinkan sensor perangkat.');
+    }
+  }
+
+  async function verifyBiometricLogin() {
+    const credId = safeLocalGet(BIO_STORAGE_KEY);
+    if (!credId) {
+      if ($('pinErrorMsg')) {
+        $('pinErrorMsg').textContent = 'Biometrik belum diaktifkan. Masuk dengan PIN lalu aktifkan di menu Admin.';
+      }
+      return;
+    }
+    if (!isWebAuthnAvailable()) {
+      if ($('pinErrorMsg')) {
+        $('pinErrorMsg').textContent = 'Sensor biometrik hanya aktif di HTTPS (GitHub Pages / APK). Gunakan PIN.';
+      }
+      return;
+    }
+    try {
+      const challenge = new Uint8Array(32);
+      crypto.getRandomValues(challenge);
+      const assertion = await navigator.credentials.get({
+        publicKey: {
+          challenge,
+          allowCredentials: [{ type: 'public-key', id: base64UrlToBuf(credId) }],
+          userVerification: 'required',
+          timeout: 60000
+        }
+      });
+      if (assertion) {
+        state.enteredPin = getCurrentPin();
+        updatePinDots('success');
+        updateCatMascotState('success', 6);
+        $('pinErrorMsg').textContent = '';
+        global.setTimeout(() => {
+          $('pinModal').classList.add('hidden');
+          $('mainAppWrapper').classList.remove('locked');
+          showNotification('Terverifikasi', 'Berhasil masuk dengan Sidik Jari / Verifikasi Muka.');
+        }, 260);
+      }
+    } catch (err) {
+      updateCatMascotState('error', 0);
+      if ($('pinErrorMsg')) {
+        $('pinErrorMsg').textContent = 'Verifikasi biometrik dibatalkan atau gagal. Silakan gunakan PIN.';
+      }
+    }
+  }
+
+  function removeBiometric() {
+    safeLocalRemove(BIO_STORAGE_KEY);
+    updateBiometricUI();
+    showNotification('Biometrik Dihapus', 'Akses sidik jari / wajah pada perangkat ini dinonaktifkan.');
   }
 
   function pressPin(num) {
@@ -262,9 +503,16 @@
     updateCatMascotState('idle', 0);
   }
 
-  function verifyPin() {
-    if (state.enteredPin === getCurrentPin()) {
-      global.sessionStorage.setItem('gz_authenticated', 'true');
+  async function verifyPin() {
+    const ok = await Storage.verifyPinAgainstSettings(state.enteredPin, state.settings);
+    if (ok) {
+      if (!state.settings.pinHash) {
+        try {
+          const pinHash = await Storage.hashPinSHA256(state.enteredPin);
+          state.settings = await Storage.updateSettings({ pinHash, pin: '' });
+        } catch (_) {}
+      }
+      safeSessionSet('gz_authenticated', 'true');
       updatePinDots('success');
       updateCatMascotState('success', 6);
       global.setTimeout(() => {
@@ -287,7 +535,7 @@
 
   function lockAppScreen() {
     closeMobileSidebar();
-    global.sessionStorage.removeItem('gz_authenticated');
+    try { global.sessionStorage.removeItem('gz_authenticated'); } catch (_) {};
     clearPin();
     $('mainAppWrapper').classList.add('locked');
     $('pinModal').classList.remove('hidden');
@@ -301,7 +549,7 @@
     const logoImage = s.logoImage || '';
     const logoText = s.logoText || Storage.DEFAULT_SETTINGS.logoText;
     const brandTitle = s.brandTitle || Storage.DEFAULT_SETTINGS.brandTitle;
-    const adminSig = s.adminSignature || Receipt.DEFAULT_SIGNATURE_SVG;
+    const adminSig = F.isSafeImageSrc(s.adminSignature) ? s.adminSignature : Receipt.DEFAULT_SIGNATURE_SVG;
 
     $('adminNameDisplay').textContent = adminName;
     $('sidebarAppName').textContent = brandTitle;
@@ -322,6 +570,10 @@
 
   function readFileAsDataUrl(file) {
     return new Promise((resolve, reject) => {
+      if (!file) return reject(new Error('File tidak ditemukan.'));
+      if (file.size > MAX_UPLOAD_BYTES) {
+        return reject(new Error('Ukuran gambar melebihi batas maksimal 2 MB.'));
+      }
       const reader = new FileReader();
       reader.onload = e => resolve(e.target.result);
       reader.onerror = () => reject(new Error(`Gagal membaca file ${file.name}`));
@@ -365,7 +617,8 @@
   async function changePinAction() {
     const oldPin = $('oldPinInput').value.trim();
     const newPin = $('newPinInput').value.trim();
-    if (oldPin !== getCurrentPin()) {
+    const validOld = await Storage.verifyPinAgainstSettings(oldPin, state.settings);
+    if (!validOld) {
       showNotification('Gagal', 'PIN Lama tidak sesuai.');
       return;
     }
@@ -373,7 +626,8 @@
       showNotification('Format Salah', 'PIN Baru harus tepat 6 digit angka.');
       return;
     }
-    state.settings = await Storage.updateSettings({ pin: newPin });
+    const pinHash = await Storage.hashPinSHA256(newPin);
+    state.settings = await Storage.updateSettings({ pinHash, pin: '' });
     state.logs = await Storage.addSecurityLog('PIN_UPDATE', `PIN keamanan diperbarui oleh ${state.settings.adminName}.`);
     $('oldPinInput').value = '';
     $('newPinInput').value = '';
@@ -444,7 +698,11 @@
 
   /* -------------------- DATA REFRESH & DASHBOARD -------------------- */
   async function loadData(showFeedback) {
-    $('syncIcon')?.classList.add('spin-icon');
+    $('syncIcon')?.classList.add('spin-icon', 'is-syncing');
+    if (showFeedback) {
+      renderSkeletonState();
+      await new Promise(r => global.setTimeout(r, 240));
+    }
     try {
       const data = await Storage.getAppData();
       state.loans = data.loans || [];
@@ -478,7 +736,8 @@
       $('syncStatusText').textContent = 'Gagal membaca penyimpanan lokal';
       showNotification('Error Penyimpanan', err.message);
     } finally {
-      $('syncIcon')?.classList.remove('spin-icon');
+      $('syncIcon')?.classList.remove('spin-icon', 'is-syncing');
+      observeScrollReveal();
     }
   }
 
@@ -514,6 +773,27 @@
     refreshAIInsights();
   }
 
+  const PRIVACY_KEY = 'gz_privacy_mask';
+
+  function formatKpiMoney(amount) {
+    return state.privacyMasked ? 'Rp ••••••••' : `Rp ${F.formatRupiah(amount)}`;
+  }
+
+  function updatePrivacyEyeUI() {
+    const openIco = $('heroEyeOpen');
+    const closedIco = $('heroEyeClosed');
+    if (openIco) openIco.style.display = state.privacyMasked ? 'none' : 'block';
+    if (closedIco) closedIco.style.display = state.privacyMasked ? 'block' : 'none';
+  }
+
+  function togglePrivacyMask(e) {
+    if (e) e.stopPropagation();
+    state.privacyMasked = !state.privacyMasked;
+    safeLocalSet(PRIVACY_KEY, state.privacyMasked ? '1' : '0');
+    updatePrivacyEyeUI();
+    updateDashboard();
+  }
+
   function updateDashboard() {
     const selectedMonth = $('monthFilter').value;
     state.currentMonthData = selectedMonth === 'ALL'
@@ -525,15 +805,15 @@
 
     const m = F.computeLoanMetrics(state.currentMonthData);
 
-    $('grandTotal').textContent = `Rp ${F.formatRupiah(m.omzet)}`;
+    $('grandTotal').textContent = formatKpiMoney(m.omzet);
     $('heroReturnPct').textContent = `${m.returnPct}% Kembali`;
     $('heroReturnBar').style.width = `${m.returnPct}%`;
 
-    $('totalPinjaman').textContent = `Rp ${F.formatRupiah(m.modal)}`;
-    $('totalKembali').textContent = `Rp ${F.formatRupiah(m.kembali)}`;
-    $('totalPiutang').textContent = `Rp ${F.formatRupiah(m.piutang)}`;
+    $('totalPinjaman').textContent = formatKpiMoney(m.modal);
+    $('totalKembali').textContent = formatKpiMoney(m.kembali);
+    $('totalPiutang').textContent = formatKpiMoney(m.piutang);
     $('riskHighVal').textContent = `${m.countTempo} Debitur`;
-    $('riskHighNominal').textContent = `Rp ${F.formatRupiah(m.overdueNominal)}`;
+    $('riskHighNominal').textContent = formatKpiMoney(m.overdueNominal);
     $('riskLowSummary').textContent = `Aman: ${m.countAman} Debitur`;
 
     $('pillCountLunas').textContent = `Lunas: ${m.countLunas}`;
@@ -651,6 +931,7 @@
         ? `<button type="button" class="btn-act" data-action="evidence" data-id="${safeId}">Bukti (${item.evidence.length})</button>`
         : '<span style="color:var(--text-muted);">—</span>';
 
+      const waBtn = c.isOverdue ? `<button type="button" class="btn-act act-wa" data-action="wa" data-id="${safeId}" title="Tagih via WhatsApp">Tagih WA</button>` : '';
       const paidBtn = c.isPaid ? '' : `<button type="button" class="btn-act act-in" data-action="paid" data-id="${safeId}">Lunas</button>`;
       const rcptBtn = `<button type="button" class="btn-act" data-action="receipt" data-id="${safeId}">Kuitansi</button>`;
       const editBtn = `<button type="button" class="btn-act" data-action="edit" data-id="${safeId}">Ubah</button>`;
@@ -673,7 +954,7 @@
           <td class="col-right num-tab" style="font-weight:700; color:var(--accent-text);">Rp ${F.formatRupiah(c.fee15)}</td>
           <td style="color:var(--text-secondary); max-width:190px; overflow:hidden; text-overflow:ellipsis;">${safeCatatan || '<span style="color:var(--text-muted);">—</span>'}</td>
           <td class="col-center no-print">${evBtn}</td>
-          <td style="text-align:right;" class="no-print">${paidBtn}${rcptBtn}${editBtn}${delBtn}</td>
+          <td style="text-align:right;" class="no-print">${waBtn}${paidBtn}${rcptBtn}${editBtn}${delBtn}</td>
         </tr>
       `);
 
@@ -695,7 +976,7 @@
               <div style="text-align:right;"><div class="m-amt-label">Jasa (15%)</div><div class="m-amt-val" style="color:var(--accent-text);">Rp ${F.formatRupiah(c.fee15)}</div></div>
             </div>
             ${safeCatatan ? `<div class="m-loan-note">Catatan: ${safeCatatan}</div>` : ''}
-            <div class="m-loan-actions">${paidBtn}${rcptBtn}${hasEvidence ? evBtn : ''}${editBtn}${delBtn}</div>
+            <div class="m-loan-actions">${waBtn}${paidBtn}${rcptBtn}${hasEvidence ? evBtn : ''}${editBtn}${delBtn}</div>
           </div>
         `);
       }
@@ -718,6 +999,7 @@
         <td colspan="3" class="no-print"></td>
       </tr>
     `;
+    global.requestAnimationFrame(observeScrollReveal);
   }
 
   /* -------------------- KEUNTUNGAN & SEDEKAH -------------------- */
@@ -815,8 +1097,12 @@
   function openAddModal() {
     closeMobileSidebar();
     $('debtorForm').reset();
-    $('inputTgl').value = F.toIsoDate(new Date());
-    if (state.months.length > 0) {
+    const todayIso = F.toIsoDate(new Date());
+    $('inputTgl').value = todayIso;
+    const todayMonth = F.formatMonthLabelFromDate(todayIso);
+    if (state.months.includes(todayMonth)) {
+      $('inputBulan').value = todayMonth;
+    } else if (state.months.length > 0) {
       $('inputBulan').value = state.months[state.months.length - 1];
     }
     const container = $('addEvidenceContainer');
@@ -1112,10 +1398,12 @@
     if (!state.activeReceiptItem) return;
     const btn = $('btnDownloadReceiptPNG');
     btn.textContent = 'Membuat PNG...';
+    btn.classList.add('btn-downloading');
     btn.disabled = true;
 
     Receipt.generatePNG(state.activeReceiptItem, state.settings, result => {
       btn.textContent = 'Unduh PNG';
+      btn.classList.remove('btn-downloading');
       btn.disabled = false;
       const canShareFiles = Boolean(global.navigator && global.navigator.canShare && global.navigator.share);
 
@@ -1138,6 +1426,9 @@
         $('btnShareReceiptFile').addEventListener('click', () => {
           Receipt.shareReceiptFile(showNotification);
         });
+      }
+      if ($('receiptDirectDownloadLink')) {
+        $('receiptDirectDownloadLink').addEventListener('click', () => animateDownloadButton($('receiptDirectDownloadLink'), '✓ PNG Terunduh'));
       }
       $('btnBackToReceiptPreview').addEventListener('click', () => {
         $('receiptExportState').style.display = 'none';
@@ -1328,6 +1619,7 @@
       const jsonStr = JSON.stringify(payload, null, 2);
       const dateStamp = F.toIsoDate(new Date());
       const fileName = `usaha-gen-z-backup-${dateStamp}.json`;
+      animateDownloadButton($('btnExportBackup'), '✓ Backup Terunduh');
       const blob = new Blob([jsonStr], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
 
@@ -1446,13 +1738,68 @@
     $('btnCollapseSidebar').addEventListener('click', toggleSidebarCollapse);
     $('btnThemeToggle').addEventListener('click', toggleTheme);
     $('btnLockScreen').addEventListener('click', lockAppScreen);
+    state.privacyMasked = safeLocalGet(PRIVACY_KEY) === '1';
+    updatePrivacyEyeUI();
+    if ($('btnPrivacyToggle')) $('btnPrivacyToggle').addEventListener('click', togglePrivacyMask);
+    if ($('pinDirectInput')) {
+      $('pinDirectInput').addEventListener('input', (e) => {
+        const cleaned = String(e.target.value || '').replace(/\D/g, '').slice(0, 6);
+        e.target.value = cleaned;
+        state.enteredPin = cleaned;
+        updatePinDots('normal');
+        if ($('pinErrorMsg')) $('pinErrorMsg').textContent = '';
+        updateCatMascotState(cleaned.length === 0 ? 'idle' : 'typing', cleaned.length);
+        if (cleaned.length === 6) {
+          global.setTimeout(verifyPin, 150);
+        }
+      });
+    }
+    if ($('btnTogglePinVis') && $('pinDirectInput')) {
+      $('btnTogglePinVis').addEventListener('click', () => {
+        const inp = $('pinDirectInput');
+        inp.type = inp.type === 'password' ? 'text' : 'password';
+      });
+    }
+    if ($('btnBiometricLogin')) $('btnBiometricLogin').addEventListener('click', verifyBiometricLogin);
+    if ($('btnRegisterBiometric')) $('btnRegisterBiometric').addEventListener('click', registerBiometric);
+    if ($('btnRemoveBiometric')) $('btnRemoveBiometric').addEventListener('click', removeBiometric);
+    updateBiometricUI();
     if ($('btnLockNowAdmin')) $('btnLockNowAdmin').addEventListener('click', lockAppScreen);
 
     $('btnNewDebtorSidebar').addEventListener('click', openAddModal);
     $('mb-fab-add').addEventListener('click', openAddModal);
+    if ($('mq-add')) $('mq-add').addEventListener('click', openAddModal);
+    if ($('mq-print')) $('mq-print').addEventListener('click', () => $('btnPrintReport') && $('btnPrintReport').click());
+    if ($('mq-sync')) $('mq-sync').addEventListener('click', () => $('btnSyncLocal') && $('btnSyncLocal').click());
+    if ($('mq-admin')) $('mq-admin').addEventListener('click', () => switchView('admin'));
+
+    // Mobile horizontal swipe between main tabs
+    (function bindSwipeNav() {
+      const ws = document.querySelector('.workspace-body');
+      if (!ws) return;
+      const order = ['dashboard', 'keuntungan', 'ai', 'admin'];
+      let sx = 0, sy = 0;
+      ws.addEventListener('touchstart', (e) => {
+        if (window.innerWidth >= 768 || !e.touches || e.touches.length !== 1) return;
+        sx = e.touches[0].clientX;
+        sy = e.touches[0].clientY;
+      }, { passive: true });
+      ws.addEventListener('touchend', (e) => {
+        if (window.innerWidth >= 768 || !e.changedTouches || e.changedTouches.length !== 1) return;
+        if (e.target && e.target.closest && e.target.closest('.table-scroll, input, select, textarea, canvas')) return;
+        const dx = e.changedTouches[0].clientX - sx;
+        const dy = e.changedTouches[0].clientY - sy;
+        if (Math.abs(dx) < 68 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
+        const curIdx = order.findIndex(v => $(`section-${v}`) && $(`section-${v}`).style.display !== 'none');
+        if (curIdx === -1) return;
+        const nextIdx = dx < 0 ? Math.min(order.length - 1, curIdx + 1) : Math.max(0, curIdx - 1);
+        if (nextIdx !== curIdx) switchView(order[nextIdx]);
+      }, { passive: true });
+    })();
 
     ['dashboard', 'keuntungan', 'ai', 'admin'].forEach(v => {
       if ($(`nav-${v}`)) $(`nav-${v}`).addEventListener('click', () => switchView(v));
+      if ($(`top-nav-${v}`)) $(`top-nav-${v}`).addEventListener('click', () => switchView(v));
       if ($(`mb-nav-${v}`)) $(`mb-nav-${v}`).addEventListener('click', () => switchView(v));
     });
 
@@ -1504,7 +1851,10 @@
       else if (action === 'evidence') openEvidenceModal(id);
       else if (action === 'edit') openEditModal(id);
       else if (action === 'delete') openDeleteModal(id);
-      else if (action === 'copy-wa' && item) {
+      else if (action === 'wa' && item) {
+        const msg = F.buildWAMessage(item, state.settings.brandTitle);
+        global.open(F.buildWhatsAppUrl(msg), '_blank', 'noopener');
+      } else if (action === 'copy-wa' && item) {
         const msg = F.buildWAMessage(item, state.settings.brandTitle);
         copyText(msg, 'Pesan Disalin', `Template penagihan ${item.nama} siap ditempel di WhatsApp.`);
       }
@@ -1549,6 +1899,14 @@
     $('btnSubmitNewMonth').addEventListener('click', submitNewMonth);
     $('btnAddNewEvidenceLink').addEventListener('click', () => createEvidenceInputRow('addEvidenceContainer', ''));
     $('btnAddEditLink').addEventListener('click', () => createEvidenceInputRow('editEvidenceContainer', ''));
+    if ($('inputTgl')) {
+      $('inputTgl').addEventListener('change', () => {
+        const mLabel = F.formatMonthLabelFromDate($('inputTgl').value);
+        if (mLabel && state.months.includes(mLabel)) {
+          $('inputBulan').value = mLabel;
+        }
+      });
+    }
     $('debtorForm').addEventListener('submit', submitDebtorForm);
     $('editDebtorForm').addEventListener('submit', submitEditForm);
     $('confirmDeleteBtn').addEventListener('click', confirmDeleteLoan);
@@ -1629,11 +1987,229 @@
       });
   }
 
+  /* -------------------- PWA AUTO-INSTALL & FIREBASE CLOUD SYNC -------------------- */
+  let deferredInstallPrompt = null;
+
+  function setupPWAInstallPrompt() {
+    const banner = $('pwaInstallBanner');
+    const btnInstall = $('btnInstallApp');
+    const btnDismiss = $('btnDismissInstall');
+    const sub = $('pwaInstallSub');
+    if (!banner || !btnInstall) return;
+
+    const isStandalone = (global.matchMedia && global.matchMedia('(display-mode: standalone)').matches)
+      || Boolean(global.navigator && global.navigator.standalone);
+    if (isStandalone) return;
+
+    global.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      if (safeSessionGet('gz_install_dismissed') !== '1') {
+        banner.style.display = 'flex';
+      }
+    });
+
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent || '') && !global.MSStream;
+    if (isIOS && safeSessionGet('gz_install_dismissed') !== '1') {
+      if (sub) sub.textContent = 'Di iPhone/iPad: tekan tombol Bagikan lalu pilih "Add to Home Screen".';
+      btnInstall.style.display = 'none';
+      banner.style.display = 'flex';
+    }
+
+    btnInstall.addEventListener('click', async () => {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      try {
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          banner.style.display = 'none';
+          showNotification('Terpasang', 'Usaha GEN Z sedang dipasang ke perangkat Anda.');
+        }
+      } catch (_) {}
+      deferredInstallPrompt = null;
+    });
+
+    if (btnDismiss) {
+      btnDismiss.addEventListener('click', () => {
+        banner.style.display = 'none';
+        safeSessionSet('gz_install_dismissed', '1');
+      });
+    }
+
+    global.addEventListener('appinstalled', () => {
+      banner.style.display = 'none';
+      deferredInstallPrompt = null;
+    });
+  }
+
+  function updateFirebaseStatusUI(user) {
+    const badge = $('firebaseStatusBadge');
+    const syncText = $('syncStatusText');
+    const emailLabel = $('fbUserEmailLabel');
+    const btnLogin = $('btnFirebaseLogin');
+    const btnReset = $('btnFirebaseReset');
+    const btnLogout = $('btnFirebaseLogout');
+    const btnSyncNow = $('btnFirebaseSyncNow');
+    const cfg = state.settings && state.settings.firebaseConfig;
+
+    if (!cfg) {
+      if (badge) badge.textContent = 'Lokal Saja';
+      if (emailLabel) emailLabel.textContent = 'Isi Firebase Config untuk mengaktifkan sync cloud';
+      if (btnLogin) btnLogin.style.display = 'inline-flex';
+      if (btnReset) btnReset.style.display = 'inline-flex';
+      if (btnLogout) btnLogout.style.display = 'none';
+      if (btnSyncNow) btnSyncNow.style.display = 'none';
+      return;
+    }
+
+    if (user) {
+      const online = navigator.onLine;
+      if (badge) badge.textContent = online ? 'Tersinkron Online' : 'Offline — Antre Sync';
+      if (syncText) syncText.textContent = online ? `${state.loans.length} Transaksi • Cloud Aktif` : `${state.loans.length} Transaksi • Mode Offline`;
+      if (emailLabel) emailLabel.textContent = `Masuk sebagai: ${user.email || 'Admin'}`;
+      if (btnLogin) btnLogin.style.display = 'none';
+      if (btnReset) btnReset.style.display = 'none';
+      if (btnLogout) btnLogout.style.display = 'inline-flex';
+      if (btnSyncNow) btnSyncNow.style.display = 'inline-flex';
+    } else {
+      if (badge) badge.textContent = 'Menunggu Login';
+      if (emailLabel) emailLabel.textContent = 'Firebase siap — silakan masuk sebagai Admin';
+      if (btnLogin) btnLogin.style.display = 'inline-flex';
+      if (btnReset) btnReset.style.display = 'inline-flex';
+      if (btnLogout) btnLogout.style.display = 'none';
+      if (btnSyncNow) btnSyncNow.style.display = 'none';
+    }
+  }
+
+  async function pushLocalToFirebase(silent) {
+    if (!Firebase || !state.settings.firebaseConfig) return;
+    if (!navigator.onLine || !Firebase.getCurrentUser()) {
+      updateFirebaseStatusUI(Firebase.getCurrentUser());
+      return;
+    }
+    try {
+      const res = await Firebase.syncUp(state);
+      if (res.synced) {
+        updateFirebaseStatusUI(Firebase.getCurrentUser());
+        if (!silent) showNotification('Cloud Tersinkron', `${res.count} transaksi tersimpan ke Firestore.`);
+      }
+    } catch (err) {
+      if (!silent) showNotification('Gagal Sync Cloud', err.message);
+    }
+  }
+
+  async function pullFirebaseToLocal(silent) {
+    if (!Firebase || !Firebase.getCurrentUser() || !navigator.onLine) return;
+    try {
+      const remote = await Firebase.syncDown();
+      if (remote.synced && ((remote.loans && remote.loans.length > 0) || (remote.months && remote.months.length > 0))) {
+        await Storage.applyCloudSnapshot(remote);
+        await loadData(false);
+        if (!silent) showNotification('Data Diperbarui', 'Snapshot terbaru dari Firestore dimuat.');
+      } else if (state.loans.length > 0) {
+        await pushLocalToFirebase(true);
+      }
+      updateFirebaseStatusUI(Firebase.getCurrentUser());
+    } catch (err) {
+      if (!silent) showNotification('Gagal Muat Cloud', err.message);
+    }
+  }
+
+  async function initFirebaseIntegration() {
+    if (!Firebase) return;
+    const cfgBox = $('firebaseConfigInput');
+    if (cfgBox && state.settings.firebaseConfig) {
+      cfgBox.value = JSON.stringify(state.settings.firebaseConfig, null, 2);
+    }
+    updateFirebaseStatusUI(null);
+    if (!state.settings.firebaseConfig) return;
+
+    try {
+      const initRes = await Firebase.init(state.settings.firebaseConfig);
+      if (initRes.ready) {
+        Firebase.onAuthChanged(async (user) => {
+          updateFirebaseStatusUI(user);
+          if (user) await pullFirebaseToLocal(true);
+        });
+      }
+    } catch (err) {
+      console.warn('[GZApp] Init Firebase ditunda:', err.message);
+    }
+  }
+
+  function bindFirebaseControls() {
+    if (!Firebase) return;
+    if ($('btnSaveFirebaseConfig')) {
+      $('btnSaveFirebaseConfig').addEventListener('click', async () => {
+        const raw = $('firebaseConfigInput').value.trim();
+        const cfg = raw ? Firebase.normalizeConfig(raw) : null;
+        if (raw && !cfg) {
+          showNotification('Format Salah', 'Pastikan Firebase Config berupa JSON valid dengan apiKey dan projectId.');
+          return;
+        }
+        state.settings = await Storage.updateSettings({ firebaseConfig: cfg });
+        await initFirebaseIntegration();
+        showNotification('Tersimpan', cfg ? 'Konfigurasi Firebase disimpan.' : 'Konfigurasi Firebase dihapus (Mode Lokal).');
+      });
+    }
+    if ($('btnFirebaseLogin')) {
+      $('btnFirebaseLogin').addEventListener('click', async () => {
+        try {
+          if (!state.settings.firebaseConfig) {
+            showNotification('Perhatian', 'Simpan Firebase Config terlebih dahulu.');
+            return;
+          }
+          await Firebase.init(state.settings.firebaseConfig);
+          const user = await Firebase.signIn($('fbEmailInput').value, $('fbPasswordInput').value);
+          $('fbPasswordInput').value = '';
+          updateFirebaseStatusUI(user);
+          await pullFirebaseToLocal(false);
+          showNotification('Login Berhasil', `Terhubung ke Firestore sebagai ${user.email}.`);
+        } catch (err) {
+          showNotification('Login Gagal', err.message);
+        }
+      });
+    }
+    if ($('btnFirebaseReset')) {
+      $('btnFirebaseReset').addEventListener('click', async () => {
+        try {
+          if (!state.settings.firebaseConfig) {
+            showNotification('Perhatian', 'Simpan Firebase Config terlebih dahulu.');
+            return;
+          }
+          await Firebase.init(state.settings.firebaseConfig);
+          await Firebase.sendPasswordReset($('fbEmailInput').value);
+          showNotification('Email Terkirim', 'Link reset password telah dikirim ke email Admin (memiliki batas kedaluwarsa).');
+        } catch (err) {
+          showNotification('Gagal Reset', err.message);
+        }
+      });
+    }
+    if ($('btnFirebaseLogout')) {
+      $('btnFirebaseLogout').addEventListener('click', async () => {
+        await Firebase.signOut();
+        updateFirebaseStatusUI(null);
+        showNotification('Keluar', 'Sesi Firebase Admin ditutup. Data tetap aman di perangkat.');
+      });
+    }
+    if ($('btnFirebaseSyncNow')) {
+      $('btnFirebaseSyncNow').addEventListener('click', () => pushLocalToFirebase(false));
+    }
+    global.addEventListener('online', () => {
+      if (Firebase && Firebase.getCurrentUser()) {
+        pushLocalToFirebase(true);
+      }
+    });
+    global.addEventListener('offline', () => {
+      updateFirebaseStatusUI(Firebase ? Firebase.getCurrentUser() : null);
+    });
+  }
+
   async function bootstrap() {
     $('currentYearFooter').textContent = new Date().getFullYear();
     bindEvents();
 
-    if (global.sessionStorage.getItem('gz_authenticated') === 'true') {
+    if (safeSessionGet('gz_authenticated') === 'true') {
       $('pinModal').classList.add('hidden');
       $('mainAppWrapper').classList.remove('locked');
     }
@@ -1664,6 +2240,9 @@
       }
     }, state.settings.reminderIntervalMinutes);
 
+    setupPWAInstallPrompt();
+    bindFirebaseControls();
+    initFirebaseIntegration();
     registerServiceWorker();
   }
 

@@ -147,6 +147,16 @@
     };
   }
 
+  function isSafeWebUrl(url) {
+    const s = String(url || '').trim();
+    return Boolean(s && /^https?:\/\//i.test(s));
+  }
+
+  function isSafeImageSrc(src) {
+    const s = String(src || '').trim();
+    return Boolean(s && (/^https?:\/\//i.test(s) || /^data:image\/(png|jpeg|jpg|webp|svg\+xml);/i.test(s)));
+  }
+
   function extractLinks(input) {
     if (Array.isArray(input)) {
       const cleaned = [];
@@ -293,6 +303,53 @@
     };
   }
 
+  function formatMonthLabelFromDate(input) {
+    const dt = parseDateInput(input) || toLocalMidnight(new Date());
+    return `${MONTHS_ID[dt.getMonth()]} ${dt.getFullYear()}`;
+  }
+
+  function getMonthSortKey(label) {
+    const norm = normalizeMonthLabel(label);
+    const alias = {
+      jan: 0, januari: 0, january: 0,
+      feb: 1, februari: 1, february: 1,
+      mar: 2, maret: 2, march: 2,
+      apr: 3, april: 3,
+      mei: 4, may: 4,
+      jun: 5, juni: 5, june: 5,
+      jul: 6, juli: 6, july: 6,
+      agu: 7, agustus: 7, aug: 7, august: 7,
+      sep: 8, sept: 8, september: 8,
+      okt: 9, oktober: 9, oct: 9, october: 9,
+      nov: 10, november: 10,
+      des: 11, desember: 11, dec: 11, december: 11
+    };
+    const m = norm.match(/^([A-Za-z]+)\s+(\d{2,4})$/);
+    if (m) {
+      const mIdx = alias[m[1].toLowerCase()];
+      let yr = Number(m[2]);
+      if (yr < 100) yr += 2000;
+      if (mIdx !== undefined && Number.isFinite(yr)) {
+        return yr * 12 + mIdx;
+      }
+    }
+    return Number.MAX_SAFE_INTEGER;
+  }
+
+  function sortMonths(months) {
+    const unique = [];
+    (months || []).forEach(m => {
+      const norm = normalizeMonthLabel(m);
+      if (norm && !unique.includes(norm)) unique.push(norm);
+    });
+    return unique.sort((a, b) => {
+      const ka = getMonthSortKey(a);
+      const kb = getMonthSortKey(b);
+      if (ka !== kb) return ka - kb;
+      return a.localeCompare(b, 'id');
+    });
+  }
+
   function computeMonthlyBreakdown(loans, orderedMonths) {
     const safeLoans = Array.isArray(loans) ? loans : [];
     const seen = [];
@@ -305,7 +362,7 @@
       if (item.bulan && !seen.includes(item.bulan)) seen.push(item.bulan);
     });
 
-    return seen
+    return sortMonths(seen)
       .map(bulan => {
         const subset = safeLoans.filter(i => i.bulan === bulan);
         if (!subset.length) return null;
@@ -349,8 +406,13 @@
     formatDateID,
     computeDueMeta,
     calculateFeeBreakdown,
+    isSafeWebUrl,
+    isSafeImageSrc,
     extractLinks,
     normalizeMonthLabel,
+    formatMonthLabelFromDate,
+    getMonthSortKey,
+    sortMonths,
     generateId,
     normalizeLoanRecord,
     classifyLoanItem,
