@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'usaha-gen-z-v1.0.0';
+const CACHE_VERSION = 'usaha-gen-z-v2.0.0';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -10,6 +10,7 @@ const SHELL_ASSETS = [
   './js/chart.js',
   './js/receipt.js',
   './js/gemini.js',
+  './js/firebase.js',
   './js/app.js',
   './assets/icon.svg',
   './assets/icon-192.png',

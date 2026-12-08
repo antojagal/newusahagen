@@ -6,10 +6,14 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "theme_color": "#10231b",
-  "background_color": "#e4efe7",
+  "theme_color": "#2F6B55",
+  "background_color": "#F6F7F5",
   "lang": "id",
-  "categories": ["finance", "business", "productivity"],
+  "categories": [
+    "finance",
+    "business",
+    "productivity"
+  ],
   "icons": [
     {
       "src": "./assets/icon-192.png",

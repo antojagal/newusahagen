@@ -1,0 +1,6 @@
+.DS_Store
+*.backup.json
+*backup*.json
+.env
+.env.local
+node_modules/
