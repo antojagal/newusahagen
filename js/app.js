@@ -503,33 +503,55 @@
     updateCatMascotState('idle', 0);
   }
 
+  let isVerifyingPin = false;
+
   async function verifyPin() {
-    const ok = await Storage.verifyPinAgainstSettings(state.enteredPin, state.settings);
-    if (ok) {
-      if (!state.settings.pinHash) {
-        try {
-          const pinHash = await Storage.hashPinSHA256(state.enteredPin);
-          state.settings = await Storage.updateSettings({ pinHash, pin: '' });
-        } catch (_) {}
+    if (isVerifyingPin) return;
+    isVerifyingPin = true;
+    try {
+      let ok = false;
+      if (Storage && typeof Storage.verifyPinAgainstSettings === 'function') {
+        ok = await Storage.verifyPinAgainstSettings(state.enteredPin, state.settings);
+      } else {
+        ok = (state.enteredPin === getCurrentPin());
       }
-      safeSessionSet('gz_authenticated', 'true');
-      updatePinDots('success');
-      updateCatMascotState('success', 6);
-      global.setTimeout(() => {
-        $('pinModal').classList.add('hidden');
-        $('mainAppWrapper').classList.remove('locked');
-        showNotification('Akses Diberikan', `Selamat datang di ${state.settings.brandTitle || 'Usaha GEN Z'}`);
-      }, 420);
-    } else {
-      $('pinErrorMsg').textContent = 'PIN Salah! Silakan ulangi';
-      updatePinDots('error');
-      updateCatMascotState('error', 0);
-      global.setTimeout(() => {
-        state.enteredPin = '';
-        updatePinDots('normal');
-        updateCatMascotState('idle', 0);
-        $('pinErrorMsg').textContent = '';
-      }, 720);
+
+      if (ok) {
+        const enteredSnapshot = state.enteredPin;
+        safeSessionSet('gz_authenticated', 'true');
+        updatePinDots('success');
+        updateCatMascotState('success', 6);
+        if ($('pinDirectInput')) $('pinDirectInput').blur();
+
+        global.setTimeout(() => {
+          $('pinModal').classList.add('hidden');
+          $('mainAppWrapper').classList.remove('locked');
+          showNotification('Akses Diberikan', `Selamat datang di ${state.settings.brandTitle || 'Usaha GEN Z'}`);
+          isVerifyingPin = false;
+        }, 320);
+
+        if (!state.settings.pinHash && Storage && typeof Storage.hashPinSHA256 === 'function') {
+          Storage.hashPinSHA256(enteredSnapshot)
+            .then(pinHash => Storage.updateSettings({ pinHash, pin: '' }))
+            .then(updated => { if (updated) state.settings = updated; })
+            .catch(() => {});
+        }
+      } else {
+        $('pinErrorMsg').textContent = 'PIN Salah! Silakan ulangi';
+        updatePinDots('error');
+        updateCatMascotState('error', 0);
+        global.setTimeout(() => {
+          state.enteredPin = '';
+          updatePinDots('normal');
+          updateCatMascotState('idle', 0);
+          $('pinErrorMsg').textContent = '';
+          isVerifyingPin = false;
+        }, 720);
+      }
+    } catch (err) {
+      isVerifyingPin = false;
+      if ($('pinErrorMsg')) $('pinErrorMsg').textContent = 'Terjadi kendala verifikasi. Silakan coba lagi.';
+      console.error('[GZApp] verifyPin error:', err);
     }
   }
 
@@ -2214,8 +2236,12 @@
       $('mainAppWrapper').classList.remove('locked');
     }
 
-    await Storage.init();
-    await loadData(false);
+    try {
+      await Storage.init();
+      await loadData(false);
+    } catch (err) {
+      console.error('[GZApp] Bootstrap storage warning:', err);
+    }
 
     Scheduler.start({
       getLastDailyDate: () => state.settings.lastDailyCheckDate,
