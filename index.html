@@ -153,7 +153,7 @@
             <div class="shift-card-detail">
               <div class="shift-title" id="adminNameDisplay">Imam Mohammed</div>
               <div class="shift-sub" id="syncStatusText">Penyimpanan Lokal Aktif</div>
-              <div style="margin-top:4px;"><span class="app-version-pill" id="sidebarVersionBadge">v2.5.0</span></div>
+              <div style="margin-top:4px;"><span class="app-version-pill" id="sidebarVersionBadge">v2.6.1</span></div>
             </div>
           </div>
         </div>
@@ -207,6 +207,8 @@
           <button type="button" class="top-pill-btn" id="top-nav-admin">Admin</button>
         </nav>
         <div class="header-controls">
+          <span class="role-pill" id="roleBadgePill" title="Status Akses">Mode Lihat Saja</span>
+          <button type="button" class="btn btn-primary btn-xs no-print" id="btnAdminLoginModal">Login Admin</button>
           <select id="monthFilter" class="field" aria-label="Filter Bulan">
             <option value="ALL">Semua Bulan</option>
           </select>
@@ -225,9 +227,14 @@
         <!-- VIEW 1: DASHBOARD -->
         <div id="section-dashboard">
           <div class="print-table-header">
-            <h1 style="font-size:16pt; font-weight:800;">LAPORAN DATA PEMINJAM — <span id="printReportBrand">USAHA GEN Z</span></h1>
-            <p id="printMonthLabel" style="font-size:10pt; font-weight:700;">Periode: Semua Bulan</p>
-            <p style="font-size:9pt; color:#475569;">Tanggal Cetak: <span id="printDate"></span></p>
+            <div>
+              <h1 style="font-size:14pt; font-weight:800; color:#0F172A; margin:0 0 2pt 0;">LAPORAN DATA PEMINJAM — <span id="printReportBrand">USAHA GEN Z</span></h1>
+              <p id="printMonthLabel" style="font-size:9.5pt; font-weight:700; color:#1E4637; margin:0;">Periode: Semua Bulan</p>
+            </div>
+            <div style="text-align:right; font-size:8.5pt; color:#475569;">
+              <div><strong>Format:</strong> A4 Resmi</div>
+              <div><strong>Tanggal Cetak:</strong> <span id="printDate"></span></div>
+            </div>
           </div>
 
           <section class="kpi-grid">
@@ -382,6 +389,26 @@
               </table>
             </div>
           </section>
+
+          <div class="print-summary-footer">
+            <div class="print-box">
+              <div class="print-box-title">Ringkasan Alokasi Jasa (15%) — Periode Terpilih</div>
+              <div class="print-kv"><span>Total Jasa (15%)</span><strong id="printFeeTotal">Rp 0</strong></div>
+              <div class="print-kv"><span>Hak Pengelola (10%)</span><strong id="printFeePengelola">Rp 0</strong></div>
+              <div class="print-kv"><span>Alokasi Sedekah (3%)</span><strong id="printFeeSedekah">Rp 0</strong></div>
+              <div class="print-kv"><span>Dana Darurat (2%)</span><strong id="printFeeDarurat">Rp 0</strong></div>
+            </div>
+            <div class="print-box" style="display:flex; flex-direction:column; justify-content:space-between;">
+              <div>
+                <div class="print-box-title">Pengesahan Laporan</div>
+                <div style="font-size:8pt; color:#475569;" id="printSummaryCount">0 transaksi terdata pada periode ini.</div>
+              </div>
+              <div style="margin-top:8pt; text-align:right;">
+                <div id="printAdminSigBox" style="height:32pt; display:flex; justify-content:flex-end; align-items:center;"></div>
+                <div style="font-size:8.5pt; font-weight:800; color:#0F172A; border-top:1px solid #CBD5E1; display:inline-block; padding-top:2pt; min-width:120pt;" id="printAdminNameFooter">Imam Mohammed</div>
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- VIEW 2: KEUNTUNGAN & SEDEKAH -->
@@ -587,6 +614,15 @@
                     <input type="file" id="importBackupInput" accept="application/json,.json" style="display:none;">
                     <button type="button" class="btn btn-sage" id="btnImportBackup" style="flex:1;">Impor / Restore .JSON</button>
                   </div>
+                  <div style="border-top:1px solid var(--border); padding-top:12px;">
+                    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+                      <strong style="font-size:12.5px;">Cadangan Otomatis Setiap Transaksi</strong>
+                      <button type="button" class="btn btn-ghost btn-xs" id="btnRefreshAutoBackups">Muat Ulang</button>
+                    </div>
+                    <div id="autoBackupList" style="display:flex; flex-direction:column; gap:6px; max-height:210px; overflow-y:auto;">
+                      <div style="font-size:12px; color:var(--text-muted);">Belum ada riwayat snapshot otomatis.</div>
+                    </div>
+                  </div>
                   <div style="display:flex; flex-wrap:wrap; gap:8px; border-top:1px solid var(--border); padding-top:12px;">
                     <button type="button" class="btn btn-ghost btn-xs" id="btnSeedDemoData" style="flex:1;">Muat Data Contoh</button>
                     <button type="button" class="btn btn-danger-ghost btn-xs" id="btnClearAllData" style="flex:1;">Kosongkan Data Pinjaman</button>
@@ -738,7 +774,7 @@
         </div>
 
         <footer class="no-print" style="text-align:center; padding-top:8px; font-size:12px; color:var(--text-muted);">
-          &copy; <span id="currentYearFooter">2026</span> <span id="footerBrandName">USAHA GEN Z</span> — Aplikasi Mandiri Keuangan &amp; Pinjaman · <span class="app-version-pill" id="appVersionBadge">v2.5.0</span>
+          &copy; <span id="currentYearFooter">2026</span> <span id="footerBrandName">USAHA GEN Z</span> — Aplikasi Mandiri Keuangan &amp; Pinjaman · <span class="app-version-pill" id="appVersionBadge">v2.6.1</span>
         </footer>
       </main>
     </div>
@@ -955,6 +991,41 @@
         <button type="button" class="btn btn-ghost" data-close-modal="receiptModal">Tutup</button>
         <button type="button" class="btn btn-primary" id="btnDownloadReceiptPNG">Unduh PNG</button>
       </div>
+    </div>
+  </div>
+
+  <!-- MODAL LOGIN ADMIN -->
+  <div id="adminLoginModal" class="backdrop" role="dialog" aria-modal="true" aria-labelledby="adminLoginTitle">
+    <div class="modal-box" style="max-width:440px;">
+      <div class="modal-head">
+        <div class="modal-title" id="adminLoginTitle">Login Admin (Akses Penuh)</div>
+        <button type="button" class="close-btn" data-close-modal="adminLoginModal">&times;</button>
+      </div>
+      <form id="adminLoginModalForm">
+        <div class="modal-body" style="display:flex; flex-direction:column; gap:12px;">
+          <div class="info-callout">Pengunjung link hanya dapat <strong>melihat data (Read-Only)</strong>. Masuk dengan akun Firebase Admin Anda untuk menambah, mengubah, melunasi, atau menghapus data.</div>
+          <div id="modalFirebaseConfigGroup" class="form-item" style="display:none;">
+            <label for="modalFirebaseConfigInput">Firebase Config (JSON)</label>
+            <textarea id="modalFirebaseConfigInput" class="field" rows="3" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}'></textarea>
+          </div>
+          <div class="form-item">
+            <label for="modalAdminEmail">Email Admin Firebase</label>
+            <input type="email" id="modalAdminEmail" required class="field" placeholder="admin@email.com" autocomplete="username">
+          </div>
+          <div class="form-item">
+            <label for="modalAdminPassword">Password Admin</label>
+            <input type="password" id="modalAdminPassword" required class="field" placeholder="••••••••" autocomplete="current-password">
+          </div>
+          <div id="adminLoginModalErr" style="font-size:12px; color:var(--salmon-text); font-weight:600; min-height:16px;"></div>
+        </div>
+        <div class="modal-foot" style="justify-content:space-between;">
+          <button type="button" class="btn btn-ghost btn-xs" id="btnModalResetPassword">Reset Password</button>
+          <div style="display:flex; gap:8px;">
+            <button type="button" class="btn btn-ghost" data-close-modal="adminLoginModal">Batal</button>
+            <button type="submit" class="btn btn-primary" id="btnModalAdminSubmit">Masuk Admin</button>
+          </div>
+        </div>
+      </form>
     </div>
   </div>
 
