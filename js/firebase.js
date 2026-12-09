@@ -15,7 +15,7 @@
 
   // Isi apiKey dari Firebase Console Anda agar semua perangkat langsung sinkron otomatis tanpa input ulang:
   const EMBEDDED_FIREBASE_CONFIG = {
-    apiKey: 'AIzaSyBN9OqyuLea9F3z8cgUekXyC1KKGzFOw2o',
+    apiKey: '',
     authDomain: 'usaha-gen-z.firebaseapp.com',
     projectId: 'usaha-gen-z',
     appId: '1:641826404711:web:c659bd15488e318a08b42'
