@@ -1,130 +1,1049 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Uwang — Buku Catatan Keuangan</title>
-  <meta name="theme-color" content="#FFE64D" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta http-equiv="X-Content-Type-Options" content="nosniff" />
-  <meta name="referrer" content="strict-origin-when-cross-origin" />
-  <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" type="image/png" href="./icons/icon-192.png" />
-  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Patrick+Hand&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/theme.css" />
-  <link rel="stylesheet" href="./css/animations.css" />
-  <script>
-    (function hydrateBeforeRender() {
-      try {
-        var raw = localStorage.getItem('uwang_fallback_state');
-        if (raw) {
-          var s = JSON.parse(raw);
-          if (s && s.profile && s.profile.darkMode) {
-            document.addEventListener('DOMContentLoaded', function () {
-              document.body.classList.add('dark-notebook');
-            });
-          }
-        }
-      } catch (e) {}
-    })();
-  </script>
-  <!-- Firebase Auth & Firestore Compat SDK (Auto Cloud Backup per Akun Pengguna) -->
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" defer></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js" defer></script>
-  <script defer src="./js/db.js"></script>
-  <script defer src="./js/drive-sync.js"></script>
-  <script defer src="./js/finance.js"></script>
-  <script defer src="./js/mascot.js"></script>
-  <script defer src="./js/export.js"></script>
-  <script defer src="./js/app.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>USAHA GEN Z — Enterprise Finance</title>
+  <meta name="description" content="Aplikasi manajemen keuangan, pinjaman mikro, bagi hasil jasa 15%, kuitansi PNG, dan asisten AI mandiri siap offline untuk web & Android.">
+  <meta name="theme-color" content="#2F6B55">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; font-src 'self' data:; object-src 'none'; base-uri 'self';">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png">
+  <link rel="apple-touch-icon" href="./assets/icon-192.png">
+  <link rel="stylesheet" href="./css/styles.css">
 </head>
 <body>
-  <!-- Custom Crab Claw + Gold Coin Scrollbar Indicator -->
-  <div class="crab-scroll-track" aria-hidden="true">
-    <div class="crab-scroll-rail"></div>
-    <div class="crab-scroll-thumb" id="crabScrollThumb"></div>
-  </div>
 
-  <!-- PIN 5-Digit + Biometric + Google Cloud Lock Screen (Default: 12345) -->
-  <div id="pinOverlay" class="pin-overlay">
-    <div class="sketch-card" style="padding:22px 20px; width:100%; max-width:360px; text-align:center;">
-      <div id="pinMascot" style="display:inline-block; margin-bottom:2px;"></div>
-      <h2 class="font-hand" style="margin:2px 0; font-size:1.65rem;">Buka Buku Uwang</h2>
-      <p style="margin:0 0 12px; font-size:0.86rem; color:var(--ink-muted);">Masukkan 5 digit PIN (Default: <strong>12345</strong>)</p>
-      <div id="pinDots" style="display:flex; justify-content:center; gap:12px; margin-bottom:14px;">
-        <span class="pin-dot"></span><span class="pin-dot"></span><span class="pin-dot"></span><span class="pin-dot"></span><span class="pin-dot"></span>
+  <!-- PIN GATE WITH CAT MASCOT -->
+  <div id="pinModal" class="pin-gate" role="dialog" aria-modal="true" aria-labelledby="pinTitle">
+    <div class="pin-card">
+      <div id="catMascotBox" class="cat-box" title="Maskot Keamanan Usaha Gen Z">
+        <svg viewBox="0 0 160 130" style="width:100%; height:100%; overflow:visible;">
+          <g id="cat-head">
+            <path d="M 40 54 L 32 16 L 66 36 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2.5" stroke-linejoin="round" />
+            <path d="M 44 48 L 38 24 L 60 37 Z" fill="#2F6B55" />
+            <path d="M 120 54 L 128 16 L 94 36 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2.5" stroke-linejoin="round" />
+            <path d="M 116 48 L 122 24 L 100 37 Z" fill="#2F6B55" />
+            <ellipse cx="80" cy="68" rx="46" ry="38" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2.5" />
+            <path d="M 80 31 L 80 41 M 71 33 L 73 41 M 89 33 L 87 41" stroke="#2F6B55" stroke-width="2.5" stroke-linecap="round" />
+            <path d="M 48 98 Q 80 110 112 98" stroke="#2F6B55" stroke-width="7" stroke-linecap="round" fill="none" />
+            <circle cx="80" cy="106" r="10" fill="#facc15" stroke="#eab308" stroke-width="1.5" />
+            <text id="catCollarText" x="80" y="109" font-size="7.5" font-weight="800" fill="#78350f" text-anchor="middle">GZ</text>
+            <path id="cat-brow-left" d="M 52 49 Q 62 46 70 49" stroke="#64748b" stroke-width="2.5" stroke-linecap="round" fill="none" />
+            <path id="cat-brow-right" d="M 90 49 Q 98 46 108 49" stroke="#64748b" stroke-width="2.5" stroke-linecap="round" fill="none" />
+            <g id="cat-eyes-open">
+              <circle cx="62" cy="64" r="9.5" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5" />
+              <circle cx="98" cy="64" r="9.5" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5" />
+              <g class="cat-pupil-group" id="cat-pupils">
+                <circle cx="62" cy="64" r="5" fill="#0f172a" />
+                <circle cx="59.8" cy="61.8" r="1.8" fill="#ffffff" />
+                <circle cx="98" cy="64" r="5" fill="#0f172a" />
+                <circle cx="95.8" cy="61.8" r="1.8" fill="#ffffff" />
+              </g>
+            </g>
+            <g id="cat-eyes-happy" style="display: none;">
+              <path d="M 52 65 Q 62 54 72 65" stroke="#2F6B55" stroke-width="3.2" fill="none" stroke-linecap="round" />
+              <path d="M 88 65 Q 98 54 108 65" stroke="#2F6B55" stroke-width="3.2" fill="none" stroke-linecap="round" />
+            </g>
+            <path d="M 76 74 L 84 74 L 80 79 Z" fill="#F08074" />
+            <path id="cat-mouth" d="M 71 82 Q 75.5 87 80 82 Q 84.5 87 89 82" stroke="#334155" stroke-width="2.5" fill="none" stroke-linecap="round" />
+            <path d="M 22 67 L 43 70 M 21 75 L 43 75" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round" />
+            <path d="M 138 67 L 117 70 M 139 75 L 117 75" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round" />
+          </g>
+          <g class="cat-paw" id="cat-paw-left">
+            <rect x="35" y="106" width="28" height="36" rx="14" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2.5" />
+            <circle cx="43" cy="115" r="2.2" fill="#F08074" /><circle cx="49" cy="113" r="2.2" fill="#F08074" /><circle cx="55" cy="115" r="2.2" fill="#F08074" />
+            <ellipse cx="49" cy="122" rx="4.5" ry="3.2" fill="#F08074" />
+          </g>
+          <g class="cat-paw" id="cat-paw-right">
+            <rect x="97" y="106" width="28" height="36" rx="14" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2.5" />
+            <circle cx="105" cy="115" r="2.2" fill="#F08074" /><circle cx="111" cy="113" r="2.2" fill="#F08074" /><circle cx="117" cy="115" r="2.2" fill="#F08074" />
+            <ellipse cx="111" cy="122" rx="4.5" ry="3.2" fill="#F08074" />
+          </g>
+        </svg>
       </div>
-      <div class="pin-pad">
-        <button class="pin-key" data-key="1">1</button><button class="pin-key" data-key="2">2</button><button class="pin-key" data-key="3">3</button>
-        <button class="pin-key" data-key="4">4</button><button class="pin-key" data-key="5">5</button><button class="pin-key" data-key="6">6</button>
-        <button class="pin-key" data-key="7">7</button><button class="pin-key" data-key="8">8</button><button class="pin-key" data-key="9">9</button>
-        <button class="pin-key" data-key="clear" style="font-size:1rem;">C</button><button class="pin-key" data-key="0">0</button><button class="pin-key" data-key="back">⌫</button>
+
+      <h2 id="pinTitle" style="font-size:18px; font-weight:800;">Keamanan Keuangan</h2>
+      <p style="font-size:12.5px; color:var(--text-muted); margin-top:2px;">Masukkan 6-digit PIN akses eksklusif</p>
+
+      <div class="pin-input-wrap">
+        <input type="password" id="pinDirectInput" class="pin-direct-input" maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="Ketik 6-digit PIN...">
+        <button type="button" id="btnTogglePinVis" class="pin-eye-btn" aria-label="Tampilkan atau sembunyikan PIN" title="Tampilkan PIN">
+          <svg id="pinEyeIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+        </button>
       </div>
-      <div style="display:grid; gap:8px; margin-top:14px;">
-        <button id="btnBiometricLogin" class="sketch-btn sketch-btn-primary" style="width:100%; font-size:0.96rem;">Masuk dengan Sidik Jari / Wajah</button>
-        <button id="btnPinGoogleLogin" class="sketch-btn" style="width:100%; font-size:0.94rem;">Masuk dengan Google (Cloud Backup)</button>
+      <div id="pinDotsContainer" class="pin-dots">
+        <span class="pin-dot" id="dot-0"></span><span class="pin-dot" id="dot-1"></span><span class="pin-dot" id="dot-2"></span>
+        <span class="pin-dot" id="dot-3"></span><span class="pin-dot" id="dot-4"></span><span class="pin-dot" id="dot-5"></span>
       </div>
-      <div style="margin-top:10px; font-size:0.75rem; color:var(--ink-muted);">v1.0.0 &bull; &copy; 2026 Uwang</div>
+      <div id="pinErrorMsg" class="pin-err"></div>
+
+      <div class="pin-keypad">
+        <button type="button" class="pin-key" data-pin-key="1">1</button>
+        <button type="button" class="pin-key" data-pin-key="2">2</button>
+        <button type="button" class="pin-key" data-pin-key="3">3</button>
+        <button type="button" class="pin-key" data-pin-key="4">4</button>
+        <button type="button" class="pin-key" data-pin-key="5">5</button>
+        <button type="button" class="pin-key" data-pin-key="6">6</button>
+        <button type="button" class="pin-key" data-pin-key="7">7</button>
+        <button type="button" class="pin-key" data-pin-key="8">8</button>
+        <button type="button" class="pin-key" data-pin-key="9">9</button>
+        <button type="button" class="pin-key reset" data-pin-action="clear">RESET</button>
+        <button type="button" class="pin-key" data-pin-key="0">0</button>
+        <button type="button" class="pin-key" data-pin-action="backspace" aria-label="Hapus">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"></path><line x1="18" y1="9" x2="12" y2="15"></line><line x1="12" y1="9" x2="18" y2="15"></line></svg>
+        </button>
+      </div>
+      <button type="button" id="btnBiometricLogin" class="btn-biometric">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12C2 6.5 6.5 2 12 2a10 10 0 0 1 8 4"></path><path d="M5 19.5C5.5 18 6 15 6 12c0-.7.12-1.37.34-2"></path><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"></path><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"></path><path d="M8.65 22c.21-.66.45-1.32.57-2"></path><path d="M14 13.12c0 2.38 0 6.38-1 8.88"></path><path d="M2 16h.01"></path><path d="M21.8 16c.2-2 .131-5.354 0-6"></path><path d="M9 6.8a6 6 0 0 1 9 5.2c0 .47 0 1.17-.02 2"></path></svg>
+        <span id="btnBiometricLoginText">Masuk dengan Sidik Jari / Wajah</span>
+      </button>
     </div>
   </div>
 
-  <div class="app-shell">
-    <aside class="desktop-sidebar">
-      <div style="text-align:center; margin-bottom:14px; padding-top:4px;">
-        <div id="sidebarMascot" class="mascot-tap-target" style="cursor:pointer; display:inline-block;"></div>
-        <div class="font-hand sidebar-brand-text" style="font-size:1.85rem; font-weight:900; margin-top:2px;">Uwang.</div>
+  <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+  <div id="mainAppWrapper" class="app-shell locked">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="brand">
+          <div class="brand-mark" id="sidebarBrandMark">GZ</div>
+          <div class="brand-info">
+            <div class="brand-name" id="sidebarAppName">USAHA GEN Z</div>
+            <div class="brand-sub" id="sidebarAppSub">Enterprise Finance • 15%</div>
+          </div>
+        </div>
       </div>
-      <nav id="desktopNav" style="flex:1; width:100%;"></nav>
-      <div class="sidebar-version-text" style="font-size:0.76rem; color:var(--ink-muted); text-align:center; padding-top:10px; border-top:1.5px dashed var(--line-color);">v1.0.0 &bull; &copy; 2026 Uwang</div>
+
+      <div class="sidebar-body">
+        <button type="button" class="btn-cta" id="btnNewDebtorSidebar">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+          <span class="btn-cta-text">Peminjam Baru</span>
+        </button>
+
+        <div>
+          <div class="nav-section-title">Menu Utama</div>
+          <nav class="nav-list">
+            <button type="button" class="nav-item active" id="nav-dashboard">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect></svg>
+              <span class="nav-label">Dashboard Pinjaman</span>
+            </button>
+            <button type="button" class="nav-item" id="nav-keuntungan">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+              <span class="nav-label">Keuntungan &amp; Sedekah</span>
+            </button>
+            <button type="button" class="nav-item" id="nav-ai">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"></path></svg>
+              <span class="nav-label">Asisten AI Finansial</span>
+              <span class="nav-pill">AI</span>
+            </button>
+            <button type="button" class="nav-item" id="nav-admin">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+              <span class="nav-label">Pengaturan Admin</span>
+            </button>
+          </nav>
+        </div>
+
+        <div class="shift-box">
+          <div class="shift-row">
+            <span class="status-dot"></span>
+            <div class="shift-card-detail">
+              <div class="shift-title" id="adminNameDisplay">Imam Mohammed</div>
+              <div class="shift-sub" id="syncStatusText">Penyimpanan Lokal Aktif</div>
+              <div style="margin-top:4px;"><span class="app-version-pill" id="sidebarVersionBadge">v2.6.1</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sidebar-footer">
+        <button type="button" class="nav-item" id="btnThemeToggle">
+          <svg id="iconSun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none;"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+          <svg id="iconMoon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+          <span class="nav-label" id="btnThemeText">Mode Gelap</span>
+        </button>
+        <button type="button" class="nav-item" id="btnLockScreen">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+          <span class="nav-label">Kunci Layar</span>
+        </button>
+        <button type="button" class="nav-item" id="btnCollapseSidebar">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"></rect><line x1="9" y1="3" x2="9" y2="21"></line></svg>
+          <span class="nav-label">Ciutkan Sidebar</span>
+        </button>
+      </div>
     </aside>
 
-    <main class="main-workspace">
-      <div id="pwaInstallBanner" class="sketch-card" style="display:none; padding:10px 14px; margin-bottom:14px; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; background:var(--stabilo-soft);">
-        <div style="display:flex; align-items:center; gap:10px;">
-          <div id="pwaBannerIcon"></div>
-          <div>
-            <strong class="font-hand" style="font-size:1.1rem;">Pasang Uwang sebagai Aplikasi!</strong>
-            <div id="pwaInstallDesc" style="font-size:0.84rem;">Akses cepat dari layar utama tanpa file .APK.</div>
+    <div class="main-area">
+      <div id="pwaInstallBanner" class="pwa-install-banner no-print" style="display:none;">
+        <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+          <div class="brand-mark" style="width:34px; height:34px; border-radius:11px; font-size:11px;">GZ</div>
+          <div style="min-width:0;">
+            <div style="font-size:13px; font-weight:800; color:var(--text-primary);">Install Aplikasi Usaha GEN Z</div>
+            <div id="pwaInstallSub" style="font-size:11.5px; color:var(--text-muted);">Akses cepat layar penuh &amp; tetap jalan saat offline.</div>
           </div>
         </div>
-        <div style="display:flex; gap:8px;">
-          <button id="btnInstallPWA" class="sketch-btn sketch-btn-primary" style="padding:6px 12px; font-size:0.95rem;">Install Aplikasi Uwang</button>
-          <button id="btnDismissPWA" class="sketch-btn" style="padding:6px 10px; font-size:0.85rem;">Tutup</button>
+        <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+          <button type="button" class="btn btn-primary btn-xs" id="btnInstallApp">Install Sekarang</button>
+          <button type="button" class="btn btn-ghost btn-xs" id="btnDismissInstall">Nanti</button>
         </div>
       </div>
-
-      <header style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:16px;">
-        <div style="display:flex; align-items:center; gap:10px; min-width:0;">
-          <div id="mobileMascot" class="mascot-tap-target" style="cursor:pointer; flex-shrink:0;"></div>
-          <div style="min-width:0;">
-            <h1 id="headerGreeting" class="font-hand" style="margin:0; font-size:1.55rem; font-weight:900; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Halo, Sobat Uwang!</h1>
-            <div id="headerDate" style="font-size:0.82rem; color:var(--ink-muted);"></div>
+      <header class="workspace-header">
+        <div class="header-left">
+          <button type="button" class="mobile-menu-btn" id="btnMobileMenu" aria-label="Buka Menu">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+          </button>
+          <div class="title-wrap">
+            <h1 class="page-title" id="headerTitle">Dashboard Pinjaman</h1>
+            <p class="page-subtitle" id="headerSubtitle">Monitoring modal keluar, piutang beredar, dan jatuh tempo</p>
           </div>
         </div>
-        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-          <div style="position:relative; display:none;" id="headerSearchWrap">
-            <input id="headerSearchInput" class="sketch-input" style="min-height:36px; padding:5px 12px 5px 32px; width:190px; font-size:0.86rem;" placeholder="Cari transaksi..." />
-            <span id="headerSearchIcon" style="position:absolute; left:10px; top:50%; transform:translateY(-50%); pointer-events:none; opacity:0.65;"></span>
-          </div>
-          <button id="btnHeaderBell" class="sketch-btn" style="padding:6px 9px; min-height:36px;" aria-label="Notifikasi"></button>
-          <button id="driveBadge" class="sketch-btn" style="padding:5px 11px; min-height:36px; font-size:0.86rem; background:#D8F3DC; color:#1B4332;">Masuk Google</button>
+        <nav class="top-pill-nav no-print" aria-label="Navigasi Desktop">
+          <button type="button" class="top-pill-btn active" id="top-nav-dashboard">Pinjaman</button>
+          <button type="button" class="top-pill-btn" id="top-nav-keuntungan">Keuntungan</button>
+          <button type="button" class="top-pill-btn" id="top-nav-ai">Asisten AI</button>
+          <button type="button" class="top-pill-btn" id="top-nav-admin">Admin</button>
+        </nav>
+        <div class="header-controls">
+          <span class="role-pill" id="roleBadgePill" title="Status Akses">Mode Lihat Saja</span>
+          <button type="button" class="btn btn-primary btn-xs no-print" id="btnAdminLoginModal">Login Admin</button>
+          <select id="monthFilter" class="field" aria-label="Filter Bulan">
+            <option value="ALL">Semua Bulan</option>
+          </select>
+          <button type="button" class="btn btn-sage" id="btnSyncLocal">
+            <svg id="syncIcon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+            <span>Refresh</span>
+          </button>
+          <button type="button" class="btn btn-ghost no-print" id="btnPrintReport">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+            <span>Cetak</span>
+          </button>
         </div>
       </header>
 
-      <div id="appContent"></div>
-    </main>
+      <main class="workspace-body">
+        <!-- VIEW 1: DASHBOARD -->
+        <div id="section-dashboard">
+          <div class="print-table-header">
+            <div>
+              <h1 style="font-size:14pt; font-weight:800; color:#0F172A; margin:0 0 2pt 0;">LAPORAN DATA PEMINJAM — <span id="printReportBrand">USAHA GEN Z</span></h1>
+              <p id="printMonthLabel" style="font-size:9.5pt; font-weight:700; color:#1E4637; margin:0;">Periode: Semua Bulan</p>
+            </div>
+            <div style="text-align:right; font-size:8.5pt; color:#475569;">
+              <div><strong>Format:</strong> A4 Resmi</div>
+              <div><strong>Tanggal Cetak:</strong> <span id="printDate"></span></div>
+            </div>
+          </div>
+
+          <section class="kpi-grid">
+            <div class="kpi-card hero-omzet" data-card-detail="OMZET" data-card-title="Grand Total (Omzet Keseluruhan)">
+              <div>
+                <div class="kpi-top">
+                  <span class="kpi-label">Grand Total (Omzet)</span>
+                  <div style="display:flex; align-items:center; gap:6px;">
+                    <span class="kpi-chip badge-hadir">Pokok + Jasa 15%</span>
+                    <button type="button" id="btnPrivacyToggle" class="hero-eye-btn no-print" aria-label="Sembunyikan atau tampilkan nominal" title="Sembunyikan / Tampilkan Nominal">
+                      <svg id="heroEyeOpen" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                      <svg id="heroEyeClosed" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="display:none;"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>
+                    </button>
+                  </div>
+                </div>
+                <div class="kpi-num" id="grandTotal">Rp 0</div>
+                <div class="hero-ratio-wrap">
+                  <div class="hero-ratio-meta">
+                    <span>Rasio Pengembalian</span>
+                    <span id="heroReturnPct">0% Kembali</span>
+                  </div>
+                  <div class="hero-ratio-track">
+                    <div id="heroReturnBar" class="hero-ratio-fill" style="width:0%;"></div>
+                  </div>
+                </div>
+              </div>
+              <div class="mini-pills">
+                <span class="m-pill p-hadir" data-card-detail="LUNAS" data-card-title="Debitur Sudah Lunas" id="pillCountLunas">Lunas: 0</span>
+                <span class="m-pill p-cuti" data-card-detail="AMAN" data-card-title="Debitur Aktif / Aman" id="pillCountAman">Aman: 0</span>
+                <span class="m-pill p-sakit" data-card-detail="JATUH_TEMPO" data-card-title="Debitur Jatuh Tempo" id="pillCountTempo">Jatuh Tempo: 0</span>
+                <span class="m-pill" data-card-detail="MODAL" data-card-title="Seluruh Transaksi" id="pillCountTotal">Total: 0</span>
+              </div>
+            </div>
+
+            <div class="kpi-card" data-card-detail="MODAL" data-card-title="Total Modal Keluar">
+              <div class="kpi-top"><span class="kpi-label">Modal Keluar</span><span class="kpi-chip badge-sage">Pokok</span></div>
+              <div class="kpi-num" id="totalPinjaman">Rp 0</div>
+              <div class="kpi-sub">Klik untuk rincian</div>
+            </div>
+
+            <div class="kpi-card" data-card-detail="LUNAS" data-card-title="Dana Kembali (Sudah Lunas)">
+              <div class="kpi-top"><span class="kpi-label">Dana Kembali</span><span class="kpi-chip badge-hadir">Lunas</span></div>
+              <div class="kpi-num" style="color:var(--hadir-text);" id="totalKembali">Rp 0</div>
+              <div class="kpi-sub">Sudah dilunasi</div>
+            </div>
+
+            <div class="kpi-card" data-card-detail="PIUTANG" data-card-title="Piutang Beredar (Belum Lunas)">
+              <div class="kpi-top"><span class="kpi-label">Piutang Beredar</span><span class="kpi-chip badge-izin">Berjalan</span></div>
+              <div class="kpi-num" style="color:var(--izin-text);" id="totalPiutang">Rp 0</div>
+              <div class="kpi-sub">Belum dilunasi</div>
+            </div>
+
+            <div class="kpi-card" data-card-detail="JATUH_TEMPO" data-card-title="Risiko Tinggi (Jatuh Tempo)">
+              <div class="kpi-top"><span class="kpi-label">Jatuh Tempo</span><span class="kpi-chip badge-sakit" id="riskHighVal">0 Debitur</span></div>
+              <div class="kpi-num" style="color:var(--sakit-text);" id="riskHighNominal">Rp 0</div>
+              <div class="kpi-sub" id="riskLowSummary">Aman: 0 Debitur</div>
+            </div>
+          </section>
+
+          <section class="mobile-quick-actions no-print" aria-label="Aksi Cepat Mobile">
+            <button type="button" class="mq-btn" id="mq-add">
+              <span class="mq-ico mq-ico-salmon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+              </span>
+              <span>Pinjaman</span>
+            </button>
+            <button type="button" class="mq-btn" id="mq-print">
+              <span class="mq-ico">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+              </span>
+              <span>Cetak</span>
+            </button>
+            <button type="button" class="mq-btn" id="mq-sync">
+              <span class="mq-ico">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+              </span>
+              <span>Sync</span>
+            </button>
+            <button type="button" class="mq-btn" id="mq-admin">
+              <span class="mq-ico">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+              </span>
+              <span>Admin</span>
+            </button>
+          </section>
+
+          <section id="urgentOverdueBanner" class="urgent-banner no-print">
+            <div class="urgent-head">
+              <div class="urgent-title">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                <span>Perlu Ditagih (Jatuh Tempo)</span>
+              </div>
+              <span class="badge badge-sakit" id="urgentBadgeCount">0 Debitur</span>
+            </div>
+            <div id="urgentOverdueList" class="urgent-list"></div>
+          </section>
+
+          <section class="panel no-print" id="chartPanel">
+            <div class="panel-head">
+              <div class="panel-title-wrap">
+                <h2 class="panel-title">Tren Bulanan</h2>
+                <span class="period-pill">Modal vs Jasa 15%</span>
+              </div>
+              <button type="button" class="btn btn-ghost btn-xs" id="btnToggleChart">Sembunyikan</button>
+            </div>
+            <div id="chartBodyWrap" style="padding:16px 18px;">
+              <div style="position:relative; height:225px; width:100%;">
+                <canvas id="financeChart"></canvas>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head no-print">
+              <div class="segment-group" role="tablist">
+                <button type="button" class="segment-btn active" id="pill-ALL">Semua</button>
+                <button type="button" class="segment-btn" id="pill-Jatuh Tempo">Jatuh Tempo</button>
+                <button type="button" class="segment-btn" id="pill-Aman">Aktif / Aman</button>
+                <button type="button" class="segment-btn" id="pill-Lunas">Lunas</button>
+              </div>
+              <div class="search-box">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                <input type="text" id="searchInput" class="field search-input" placeholder="Cari nama peminjam / catatan...">
+              </div>
+            </div>
+
+            <div id="mobileLoanList" class="mobile-loan-list no-print">
+              <div class="empty-msg">Memuat data dari penyimpanan lokal...</div>
+            </div>
+
+            <div class="table-scroll desktop-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th style="width:46px;" class="col-center">No</th>
+                    <th class="col-center">Bulan</th>
+                    <th>Tanggal</th>
+                    <th class="col-center">Status</th>
+                    <th class="col-center">Risiko</th>
+                    <th>Nama Peminjam</th>
+                    <th class="col-right">Pinjaman</th>
+                    <th class="col-right">Fee 15%</th>
+                    <th>Catatan</th>
+                    <th class="col-center no-print">Bukti</th>
+                    <th style="text-align:right;" class="no-print">Tindakan</th>
+                  </tr>
+                </thead>
+                <tbody id="loanTableBody">
+                  <tr><td colspan="11" class="empty-msg">Memuat data dari penyimpanan lokal...</td></tr>
+                </tbody>
+                <tfoot id="loanTableFoot"></tfoot>
+              </table>
+            </div>
+          </section>
+
+          <div class="print-summary-footer">
+            <div class="print-box">
+              <div class="print-box-title">Ringkasan Alokasi Jasa (15%) — Periode Terpilih</div>
+              <div class="print-kv"><span>Total Jasa (15%)</span><strong id="printFeeTotal">Rp 0</strong></div>
+              <div class="print-kv"><span>Hak Pengelola (10%)</span><strong id="printFeePengelola">Rp 0</strong></div>
+              <div class="print-kv"><span>Alokasi Sedekah (3%)</span><strong id="printFeeSedekah">Rp 0</strong></div>
+              <div class="print-kv"><span>Dana Darurat (2%)</span><strong id="printFeeDarurat">Rp 0</strong></div>
+            </div>
+            <div class="print-box" style="display:flex; flex-direction:column; justify-content:space-between;">
+              <div>
+                <div class="print-box-title">Pengesahan Laporan</div>
+                <div style="font-size:8pt; color:#475569;" id="printSummaryCount">0 transaksi terdata pada periode ini.</div>
+              </div>
+              <div style="margin-top:8pt; text-align:right;">
+                <div id="printAdminSigBox" style="height:32pt; display:flex; justify-content:flex-end; align-items:center;"></div>
+                <div style="font-size:8.5pt; font-weight:800; color:#0F172A; border-top:1px solid #CBD5E1; display:inline-block; padding-top:2pt; min-width:120pt;" id="printAdminNameFooter">Imam Mohammed</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- VIEW 2: KEUNTUNGAN & SEDEKAH -->
+        <div id="section-keuntungan" style="display:none;">
+          <section class="kpi-grid-4">
+            <div class="kpi-card no-click">
+              <div class="kpi-top"><span class="kpi-label">Total Jasa (15%)</span><span class="kpi-chip badge-hadir">Akumulasi</span></div>
+              <div class="kpi-num" id="ksCardTotalFee">Rp 0</div>
+              <div class="kpi-sub">Seluruh periode tercatat</div>
+            </div>
+            <div class="kpi-card no-click">
+              <div class="kpi-top"><span class="kpi-label">Pengelola (10%)</span><span class="kpi-chip badge-sage">Porsi 2/3</span></div>
+              <div class="kpi-num" id="ksCardPengelola">Rp 0</div>
+              <div class="kpi-sub">Hak operasional pengelola</div>
+            </div>
+            <div class="kpi-card no-click">
+              <div class="kpi-top"><span class="kpi-label">Sedekah (3%)</span><span class="kpi-chip badge-cuti">Sosial</span></div>
+              <div class="kpi-num" style="color:var(--cuti-text);" id="targetSedekahNominal">Rp 0</div>
+              <div class="kpi-sub">Dana sosial &amp; kebaikan</div>
+            </div>
+            <div class="kpi-card no-click">
+              <div class="kpi-top"><span class="kpi-label">Darurat (2%)</span><span class="kpi-chip badge-izin">Cadangan</span></div>
+              <div class="kpi-num" style="color:var(--izin-text);" id="ksCardDarurat">Rp 0</div>
+              <div class="kpi-sub">Cadangan risiko usaha</div>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <div class="panel-title-wrap">
+                <h2 class="panel-title">Target Realisasi Sedekah (3%)</h2>
+                <span class="period-pill" id="progressSedekahPercent">0% Terkumpul</span>
+              </div>
+              <span style="font-size:12px; color:var(--text-muted);">Dihitung otomatis dari pinjaman berstatus Lunas</span>
+            </div>
+            <div style="padding:18px 20px;">
+              <div class="prog-track"><div id="sedekahProgressBar" class="prog-fill" style="width:0%;"></div></div>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <div class="panel-title-wrap">
+                <h2 class="panel-title">Rincian Pembagian Jasa Bulanan</h2>
+                <span class="period-pill">Pengelola 10% • Sedekah 3% • Darurat 2%</span>
+              </div>
+            </div>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th style="width:46px;" class="col-center">No</th>
+                    <th class="col-center">Bulan</th>
+                    <th class="col-right">Total Pinjaman</th>
+                    <th class="col-right">Total Fee (15%)</th>
+                    <th class="col-right">Pengelola (10%)</th>
+                    <th class="col-right">Sedekah (3%)</th>
+                    <th class="col-right">Dana Darurat (2%)</th>
+                  </tr>
+                </thead>
+                <tbody id="ksTableBody"></tbody>
+                <tfoot id="ksTableFoot"></tfoot>
+              </table>
+            </div>
+          </section>
+        </div>
+
+        <!-- VIEW 3: ASISTEN AI -->
+        <div id="section-ai" style="display:none;">
+          <section class="kpi-grid-3">
+            <div class="kpi-card no-click">
+              <div class="kpi-top"><span class="kpi-label">Skor Likuiditas</span><span class="kpi-chip badge-hadir" id="aiHealthLabel">Sehat</span></div>
+              <div class="kpi-num" id="aiHealthScore">0 / 100</div>
+              <div class="prog-track" style="margin-top:10px;"><div id="aiHealthBar" class="prog-fill" style="width:0%;"></div></div>
+            </div>
+            <div class="kpi-card no-click">
+              <div class="kpi-top"><span class="kpi-label">Prioritas Penagihan</span><span class="kpi-chip badge-sakit">Jatuh Tempo</span></div>
+              <div class="kpi-num" id="aiOverdueCount">0 Debitur</div>
+              <div class="kpi-sub" id="aiOverdueTotal">Potensi Dana Tertahan: Rp 0</div>
+            </div>
+            <div class="kpi-card no-click">
+              <div class="kpi-top"><span class="kpi-label">Proyeksi Jasa Pengelola</span><span class="kpi-chip badge-cuti">Porsi 10%</span></div>
+              <div class="kpi-num" style="color:var(--hadir-text);" id="aiNetProfit">Rp 0</div>
+              <div class="kpi-sub" id="aiTopDebtor">Pinjaman Terbesar: -</div>
+            </div>
+          </section>
+
+          <div class="split-layout">
+            <section class="panel">
+              <div class="panel-head">
+                <div class="panel-title-wrap">
+                  <h2 class="panel-title">Konsultasi Gemini AI</h2>
+                  <span id="aiActivePeriodPill" class="period-pill">Semua Bulan</span>
+                  <span id="geminiEngineBadge" class="period-pill" style="cursor:pointer;">Mode Lokal</span>
+                </div>
+                <button type="button" class="btn btn-ghost btn-xs" id="btnResetAIChat">Bersihkan</button>
+              </div>
+              <div style="padding:16px 18px;">
+                <div class="ai-chips">
+                  <button type="button" class="ai-chip" data-ai-prompt="Evaluasi kesehatan arus kas, rasio kredit macet, dan langkah mitigasi risiko bulan ini">Audit Risiko &amp; Kas</button>
+                  <button type="button" class="ai-chip" data-ai-prompt="Analisis konsentrasi risiko dari 3 peminjam dengan nominal terbesar saat ini">Debitur Terbesar</button>
+                  <button type="button" class="ai-chip" data-ai-prompt="Rincikan proyeksi pembagian jasa pengelola, sedekah, dan dana darurat dari data ini">Proyeksi Bagi Hasil</button>
+                  <button type="button" class="ai-chip" data-ai-prompt="Berapa batas maksimal pinjaman baru yang aman disalurkan minggu ini?">Saran Plafon Baru</button>
+                </div>
+                <div id="aiChatHistory" class="ai-chat-box">
+                  <div class="ai-msg bot">Ajukan pertanyaan mengenai strategi penagihan, batas aman pinjaman baru, atau evaluasi keuntungan usaha Anda pada periode yang sedang aktif. Berjalan otomatis dengan mode analisis lokal saat offline.</div>
+                </div>
+                <form id="aiPromptForm" class="ai-form">
+                  <input type="text" id="aiPromptInput" class="field" style="flex:1;" placeholder="Tulis pertanyaan analisis...">
+                  <button type="submit" id="aiSubmitBtn" class="btn btn-primary">Analisis</button>
+                </form>
+              </div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-head">
+                <div class="panel-title-wrap">
+                  <h2 class="panel-title">Pengingat Jatuh Tempo</h2>
+                  <span class="period-pill">Template WA</span>
+                </div>
+              </div>
+              <div id="aiReminderList" style="max-height:470px; overflow-y:auto;">
+                <div class="empty-msg">Memuat daftar prioritas penagihan...</div>
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <!-- VIEW 4: ADMIN -->
+        <div id="section-admin" style="display:none;">
+          <div class="admin-layout">
+            <div style="display:flex; flex-direction:column; gap:18px;">
+              <section class="panel" style="margin-bottom:0;">
+                <div class="panel-head">
+                  <div class="panel-title-wrap">
+                    <h2 class="panel-title">Identitas Aplikasi &amp; Tanda Tangan</h2>
+                    <span class="period-pill">Kuitansi &amp; Brand</span>
+                  </div>
+                </div>
+                <form id="adminForm" class="admin-body">
+                  <div class="form-item">
+                    <label>Logo Aplikasi</label>
+                    <div class="logo-editor-row">
+                      <div class="logo-preview-lg" id="adminLogoPreview">GZ</div>
+                      <div style="flex:1; min-width:0;">
+                        <div style="font-size:13px; font-weight:700; margin-bottom:2px;">Ikon Sidebar &amp; Kuitansi</div>
+                        <div style="font-size:12px; color:var(--text-muted); margin-bottom:9px;">Format JPG, PNG, atau WEBP. Tersimpan di perangkat.</div>
+                        <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                          <input type="file" id="logoImageInput" accept="image/*" style="display:none;">
+                          <button type="button" class="btn btn-ghost btn-xs" id="btnUploadLogo">Unggah Logo</button>
+                          <button type="button" class="btn btn-ghost btn-xs" id="btnResetLogo">Reset Monogram</button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="grid-2">
+                    <div class="form-item">
+                      <label for="brandTitleInput">Nama Brand</label>
+                      <input type="text" id="brandTitleInput" required class="field" value="USAHA GEN Z">
+                    </div>
+                    <div class="form-item">
+                      <label for="logoTextInput">Inisial / Teks Logo (Maks. 5)</label>
+                      <input type="text" id="logoTextInput" required maxlength="5" class="field" value="GZ">
+                    </div>
+                  </div>
+                  <div class="form-item">
+                    <label for="adminNameInput">Nama Pengelola / Admin</label>
+                    <input type="text" id="adminNameInput" required class="field" value="Imam Mohammed">
+                  </div>
+                  <div class="form-item">
+                    <label>Tanda Tangan Digital (Untuk Kuitansi PNG)</label>
+                    <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+                      <div class="sig-preview-box" id="adminSignaturePreview"></div>
+                      <input type="file" id="adminSignatureInput" accept="image/*" style="display:none;">
+                      <button type="button" class="btn btn-ghost btn-xs" id="btnUploadSignature">Unggah Tanda Tangan</button>
+                      <button type="button" class="btn btn-ghost btn-xs" id="btnResetSignature">Gunakan Default</button>
+                    </div>
+                  </div>
+                  <div style="display:flex; justify-content:flex-end; gap:8px; padding-top:4px;">
+                    <button type="submit" class="btn btn-primary">Simpan Identitas</button>
+                  </div>
+                </form>
+              </section>
+
+              <section class="panel" style="margin-bottom:0;">
+                <div class="panel-head">
+                  <div class="panel-title-wrap">
+                    <h2 class="panel-title">Backup &amp; Restore Data (.JSON)</h2>
+                    <span class="period-pill" id="storageEngineBadge">IndexedDB</span>
+                  </div>
+                </div>
+                <div class="admin-body">
+                  <div class="info-callout">
+                    <div style="font-weight:700; margin-bottom:2px;">Penyimpanan Mandiri Perangkat</div>
+                    <div id="dbStatsSummary">0 transaksi tersimpan secara lokal.</div>
+                  </div>
+                  <label class="check-row">
+                    <input type="checkbox" id="includeApiKeyBackup">
+                    <span>Sertakan Gemini API Key ke dalam file backup JSON</span>
+                  </label>
+                  <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                    <button type="button" class="btn btn-primary" id="btnExportBackup" style="flex:1;">Ekspor Backup .JSON</button>
+                    <input type="file" id="importBackupInput" accept="application/json,.json" style="display:none;">
+                    <button type="button" class="btn btn-sage" id="btnImportBackup" style="flex:1;">Impor / Restore .JSON</button>
+                  </div>
+                  <div style="border-top:1px solid var(--border); padding-top:12px;">
+                    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+                      <strong style="font-size:12.5px;">Cadangan Otomatis Setiap Transaksi</strong>
+                      <button type="button" class="btn btn-ghost btn-xs" id="btnRefreshAutoBackups">Muat Ulang</button>
+                    </div>
+                    <div id="autoBackupList" style="display:flex; flex-direction:column; gap:6px; max-height:210px; overflow-y:auto;">
+                      <div style="font-size:12px; color:var(--text-muted);">Belum ada riwayat snapshot otomatis.</div>
+                    </div>
+                  </div>
+                  <div style="display:flex; flex-wrap:wrap; gap:8px; border-top:1px solid var(--border); padding-top:12px;">
+                    <button type="button" class="btn btn-ghost btn-xs" id="btnSeedDemoData" style="flex:1;">Muat Data Contoh</button>
+                    <button type="button" class="btn btn-danger-ghost btn-xs" id="btnClearAllData" style="flex:1;">Kosongkan Data Pinjaman</button>
+                  </div>
+                </div>
+              </section>
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:18px;">
+              <section class="panel" style="margin-bottom:0;">
+                <div class="panel-head">
+                  <div class="panel-title-wrap">
+                    <h2 class="panel-title">Sinkronisasi Cloud (Firebase 1 Admin)</h2>
+                    <span class="period-pill" id="firebaseStatusBadge">Lokal Saja</span>
+                  </div>
+                  <button type="button" class="btn btn-sage btn-xs" id="btnFirebaseSyncNow" style="display:none;">Sinkronkan</button>
+                </div>
+                <div class="admin-body">
+                  <div class="info-callout">Hubungkan <strong>Firebase Auth + Cloud Firestore</strong> agar data tersinkron otomatis antara HP dan PC dengan 1 akun Admin (tetap berjalan offline lewat IndexedDB).</div>
+                  <div class="form-item">
+                    <label for="firebaseConfigInput">Firebase Config (JSON)</label>
+                    <textarea id="firebaseConfigInput" rows="3" class="field" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}'></textarea>
+                  </div>
+                  <div style="display:flex; justify-content:flex-end;">
+                    <button type="button" id="btnSaveFirebaseConfig" class="btn btn-ghost btn-xs">Simpan Konfigurasi Firebase</button>
+                  </div>
+                  <div id="firebaseAuthBox" style="display:flex; flex-direction:column; gap:10px; border-top:1px solid var(--border); padding-top:12px;">
+                    <div class="grid-2">
+                      <div class="form-item">
+                        <label for="fbEmailInput">Email Admin Firebase</label>
+                        <input type="email" id="fbEmailInput" class="field" placeholder="admin@email.com">
+                      </div>
+                      <div class="form-item">
+                        <label for="fbPasswordInput">Password Admin</label>
+                        <input type="password" id="fbPasswordInput" class="field" placeholder="••••••••">
+                      </div>
+                    </div>
+                    <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px;">
+                      <span id="fbUserEmailLabel" style="font-size:12px; color:var(--text-muted);">Belum masuk ke Firebase</span>
+                      <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                        <button type="button" id="btnFirebaseReset" class="btn btn-ghost btn-xs">Reset Password</button>
+                        <button type="button" id="btnFirebaseLogin" class="btn btn-primary btn-xs">Masuk Admin</button>
+                        <button type="button" id="btnFirebaseLogout" class="btn btn-danger-ghost btn-xs" style="display:none;">Keluar</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <section class="panel" style="margin-bottom:0;">
+                <div class="panel-head">
+                  <div class="panel-title-wrap">
+                    <h2 class="panel-title">Integrasi Gemini AI</h2>
+                    <span class="period-pill" id="adminGeminiStatusText">Belum diatur</span>
+                  </div>
+                </div>
+                <div class="admin-body">
+                  <div class="info-callout">Opsional: Hubungkan Google Gemini API Key untuk analisis AI online. Tanpa API Key, asisten tetap berfungsi penuh dengan kalkulasi analitik lokal offline.</div>
+                  <div class="form-item">
+                    <label for="geminiModelSelect">Model Gemini</label>
+                    <select id="geminiModelSelect" class="field">
+                      <option value="gemini-3.8-flash">Gemini 3.8 Flash (Disarankan)</option>
+                      <option value="gemini-3.6-flash">Gemini 3.6 Flash</option>
+                      <option value="gemini-4-hydrogen">Gemini 4 Hydrogen</option>
+                    </select>
+                  </div>
+                  <div class="form-item">
+                    <label for="geminiApiKeyInput">Gemini API Key</label>
+                    <input type="password" id="geminiApiKeyInput" class="field" placeholder="Tempel API Key (AIzaSy...)">
+                  </div>
+                  <div style="display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px;">
+                    <button type="button" id="clearGeminiKeyBtn" class="btn btn-danger-ghost btn-xs">Hapus Key</button>
+                    <button type="button" id="testGeminiKeyBtn" class="btn btn-ghost">Tes Koneksi</button>
+                    <button type="button" id="saveGeminiKeyBtn" class="btn btn-sage">Simpan API Key</button>
+                  </div>
+                </div>
+              </section>
+
+              <section class="panel" style="margin-bottom:0;">
+                <div class="panel-head">
+                  <div class="panel-title-wrap">
+                    <h2 class="panel-title">Pengingat &amp; Reset Harian</h2>
+                    <span class="period-pill">Timer Klien</span>
+                  </div>
+                </div>
+                <div class="admin-body">
+                  <div class="form-item">
+                    <label for="reminderIntervalSelect">Interval Pengingat Jatuh Tempo</label>
+                    <select id="reminderIntervalSelect" class="field">
+                      <option value="0">Nonaktif (Hanya Banner &amp; Cek Harian)</option>
+                      <option value="15">Setiap 15 Menit</option>
+                      <option value="30">Setiap 30 Menit</option>
+                      <option value="60">Setiap 60 Menit</option>
+                    </select>
+                  </div>
+                  <label class="check-row">
+                    <input type="checkbox" id="notificationsToggle">
+                    <span>Aktifkan notifikasi sistem perangkat / Android bila didukung</span>
+                  </label>
+                  <div style="font-size:12px; color:var(--text-muted); display:flex; flex-direction:column; gap:3px;">
+                    <span id="notifPermissionStatus">Izin Notifikasi: Belum Diminta</span>
+                    <span id="lastDailyCheckLabel">Cek harian otomatis aktif</span>
+                  </div>
+                  <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                    <button type="button" class="btn btn-ghost btn-xs" id="btnCheckOverdueNow" style="flex:1;">Cek Jatuh Tempo Sekarang</button>
+                    <button type="button" class="btn btn-sage btn-xs" id="btnTestDeviceNotif" style="flex:1;">Uji Notifikasi Perangkat</button>
+                  </div>
+                </div>
+              </section>
+
+              <section class="panel" style="margin-bottom:0;">
+                <div class="panel-head">
+                  <div class="panel-title-wrap"><h2 class="panel-title">Ubah PIN Keamanan</h2></div>
+                  <button type="button" class="btn btn-ghost btn-xs" id="btnLockNowAdmin">Kunci Sekarang</button>
+                </div>
+                <div class="admin-body">
+                  <div class="grid-2">
+                    <div class="form-item">
+                      <label for="oldPinInput">PIN Lama</label>
+                      <input type="password" id="oldPinInput" maxlength="6" inputmode="numeric" placeholder="••••••" class="field pin-input">
+                    </div>
+                    <div class="form-item">
+                      <label for="newPinInput">PIN Baru (6 Digit)</label>
+                      <input type="password" id="newPinInput" maxlength="6" inputmode="numeric" placeholder="••••••" class="field pin-input">
+                    </div>
+                  </div>
+                  <div style="display:flex; justify-content:flex-end;">
+                    <button type="button" class="btn btn-primary" id="btnChangePin">Perbarui PIN</button>
+                  </div>
+                  <div class="form-item" style="border-top:1px solid var(--border); padding-top:12px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                      <label style="margin:0;">Sidik Jari / Verifikasi Muka (WebAuthn)</label>
+                      <span id="biometricStatusBadge" class="period-pill">Belum Diatur</span>
+                    </div>
+                    <p style="font-size:12px; color:var(--text-muted);">Gunakan sensor sidik jari atau Face ID / Windows Hello perangkat untuk membuka kunci cepat.</p>
+                    <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                      <button type="button" class="btn btn-sage btn-xs" id="btnRegisterBiometric" style="flex:1;">Aktifkan Biometrik Perangkat</button>
+                      <button type="button" class="btn btn-danger-ghost btn-xs" id="btnRemoveBiometric" style="display:none;">Hapus Biometrik</button>
+                    </div>
+                  </div>
+                  <div class="form-item" style="border-top:1px solid var(--border); padding-top:10px;">
+                    <label>Log Aktivitas &amp; Keamanan Lokal</label>
+                    <div id="securityLogList" class="log-list"></div>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+        </div>
+
+        <footer class="no-print" style="text-align:center; padding-top:8px; font-size:12px; color:var(--text-muted);">
+          &copy; <span id="currentYearFooter">2026</span> <span id="footerBrandName">USAHA GEN Z</span> — Aplikasi Mandiri Keuangan &amp; Pinjaman · <span class="app-version-pill" id="appVersionBadge">v2.6.1</span>
+        </footer>
+      </main>
+    </div>
   </div>
 
-  <nav id="mobileFloatingNav" class="mobile-floating-nav" aria-label="Navigasi Utama"></nav>
-  <button id="btnScrollTop" class="scroll-top-btn" aria-label="Kembali ke atas">↑</button>
+  <!-- FLOATING DOCK -->
+  <nav class="mobile-bottom-nav no-print" aria-label="Navigasi Cepat">
+    <button type="button" class="mb-nav-btn active" id="mb-nav-dashboard">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect></svg>
+      <span>Pinjaman</span>
+    </button>
+    <button type="button" class="mb-nav-btn" id="mb-nav-keuntungan">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
+      <span>Jasa</span>
+    </button>
+    <button type="button" class="mb-fab-btn" id="mb-fab-add" aria-label="Peminjam Baru">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+    </button>
+    <button type="button" class="mb-nav-btn" id="mb-nav-ai">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"></path></svg>
+      <span>AI</span>
+    </button>
+    <button type="button" class="mb-nav-btn" id="mb-nav-admin">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+      <span>Admin</span>
+    </button>
+  </nav>
 
-  <div id="modalBackdrop" class="uwang-modal-backdrop">
-    <div id="modalBody" class="sketch-card uwang-modal-card"></div>
+  <!-- MODALS -->
+  <div id="addDebtorModal" class="backdrop">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3 class="modal-title">Tambah Peminjam Baru</h3>
+        <button type="button" class="close-btn" data-close-modal="addDebtorModal">&times;</button>
+      </div>
+      <form id="debtorForm">
+        <div class="modal-body">
+          <div class="form-item">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <label for="inputBulan">Pilih Bulan</label>
+              <button type="button" id="btnOpenNewMonth" style="background:none; border:none; color:var(--accent-text); font:700 13px inherit; cursor:pointer;">+ Buat Bulan Baru</button>
+            </div>
+            <select id="inputBulan" required class="field"></select>
+          </div>
+          <div class="grid-2">
+            <div class="form-item"><label for="inputTgl">Tanggal Pinjam</label><input type="date" id="inputTgl" required class="field"></div>
+            <div class="form-item"><label for="inputPinjaman">Nominal Pinjaman (Rp)</label><input type="number" id="inputPinjaman" required min="1" placeholder="500000" class="field"></div>
+          </div>
+          <div class="form-item"><label for="inputNama">Nama Peminjam</label><input type="text" id="inputNama" required placeholder="Nama lengkap peminjam" class="field"></div>
+          <div class="form-item"><label for="inputCatatan">Catatan (Opsional)</label><input type="text" id="inputCatatan" placeholder="Keterangan tambahan..." class="field"></div>
+          <div class="form-item">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <label>Link Bukti Transfer <span style="color:var(--sakit-text);">*Wajib</span></label>
+              <button type="button" id="btnAddNewEvidenceLink" style="background:none; border:none; color:var(--accent-text); font:700 13px inherit; cursor:pointer;">+ Tambah Link</button>
+            </div>
+            <div id="addEvidenceContainer" style="display:flex; flex-direction:column; gap:8px;"></div>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-ghost" data-close-modal="addDebtorModal">Batal</button>
+          <button type="submit" id="submitBtn" class="btn btn-primary">Simpan Data</button>
+        </div>
+      </form>
+    </div>
   </div>
+
+  <div id="editDebtorModal" class="backdrop">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3 class="modal-title">Ubah Data Peminjam</h3>
+        <button type="button" class="close-btn" data-close-modal="editDebtorModal">&times;</button>
+      </div>
+      <form id="editDebtorForm">
+        <input type="hidden" id="editLoanId"><input type="hidden" id="editOldBulan"><input type="hidden" id="editNo">
+        <div class="modal-body">
+          <div class="grid-2">
+            <div class="form-item"><label for="editBulan">Periode Bulan</label><select id="editBulan" required class="field"></select></div>
+            <div class="form-item"><label for="editTgl">Tanggal Pinjam</label><input type="date" id="editTgl" required class="field"></div>
+          </div>
+          <div class="form-item"><label for="editNama">Nama Peminjam</label><input type="text" id="editNama" required class="field"></div>
+          <div class="form-item"><label for="editPinjaman">Nominal Pinjaman (Rp)</label><input type="number" id="editPinjaman" required min="1" class="field"></div>
+          <div class="form-item"><label for="editCatatan">Catatan</label><input type="text" id="editCatatan" class="field"></div>
+          <div class="form-item">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <label>Link Bukti <span style="color:var(--sakit-text);">*Wajib</span></label>
+              <button type="button" id="btnAddEditLink" style="background:none; border:none; color:var(--accent-text); font:700 13px inherit; cursor:pointer;">+ Tambah Link</button>
+            </div>
+            <div id="editEvidenceContainer" style="display:flex; flex-direction:column; gap:8px;"></div>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-ghost" data-close-modal="editDebtorModal">Batal</button>
+          <button type="submit" id="editSubmitBtn" class="btn btn-primary">Simpan Perubahan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="borrowerDetailModal" class="backdrop">
+    <div class="modal-box" style="max-width:450px;">
+      <div class="modal-head"><h3 class="modal-title">Detail Informasi Peminjam</h3><button type="button" class="close-btn" data-close-modal="borrowerDetailModal">&times;</button></div>
+      <div class="modal-body" id="borrowerDetailBody"></div>
+      <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-modal="borrowerDetailModal">Tutup</button></div>
+    </div>
+  </div>
+
+  <div id="newMonthModal" class="backdrop">
+    <div class="modal-box" style="max-width:390px;">
+      <div class="modal-head"><h3 class="modal-title">Buat Tab Bulan Baru</h3><button type="button" class="close-btn" data-close-modal="newMonthModal">&times;</button></div>
+      <div class="modal-body">
+        <div class="form-item"><label for="newMonthInput">Nama Bulan (Contoh: Jan 2027)</label><input type="text" id="newMonthInput" placeholder="Masukkan nama bulan..." class="field"></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-ghost" data-close-modal="newMonthModal">Batal</button>
+        <button type="button" class="btn btn-primary" id="btnSubmitNewMonth">Buat Periode</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="deleteModal" class="backdrop">
+    <div class="modal-box" style="max-width:400px;">
+      <div class="modal-head"><h3 class="modal-title">Konfirmasi Hapus</h3><button type="button" class="close-btn" data-close-modal="deleteModal">&times;</button></div>
+      <div class="modal-body"><div class="info-callout">Apakah Anda yakin ingin menghapus data pinjaman milik <strong id="delName"></strong> secara permanen dari perangkat?</div></div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-ghost" data-close-modal="deleteModal">Batal</button>
+        <button type="button" id="confirmDeleteBtn" class="btn btn-danger-ghost">Hapus Permanen</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="confirmResetDbModal" class="backdrop">
+    <div class="modal-box" style="max-width:410px;">
+      <div class="modal-head"><h3 class="modal-title">Kosongkan Data Pinjaman</h3><button type="button" class="close-btn" data-close-modal="confirmResetDbModal">&times;</button></div>
+      <div class="modal-body"><div class="info-callout">Seluruh catatan transaksi pinjaman di perangkat ini akan dihapus (identitas aplikasi &amp; PIN tetap aman). Disarankan membuat <strong>Backup .JSON</strong> terlebih dahulu.</div></div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-ghost" data-close-modal="confirmResetDbModal">Batal</button>
+        <button type="button" id="confirmResetDbBtn" class="btn btn-danger-ghost">Ya, Kosongkan</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="evidenceModal" class="backdrop">
+    <div class="modal-box" style="max-width:450px;">
+      <div class="modal-head"><h3 class="modal-title">Lampiran Bukti Transaksi</h3><button type="button" class="close-btn" data-close-modal="evidenceModal">&times;</button></div>
+      <div class="modal-body" id="modalLinksContainer"></div>
+      <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-modal="evidenceModal">Tutup</button></div>
+    </div>
+  </div>
+
+  <div id="detailCardModal" class="backdrop">
+    <div class="modal-box" style="max-width:620px;">
+      <div class="modal-head">
+        <div><h3 id="detailModalTitle" class="modal-title">Rincian Data</h3><p id="detailModalSubtitle" style="font-size:12.5px; color:var(--text-muted);">0 data ditemukan</p></div>
+        <button type="button" class="close-btn" data-close-modal="detailCardModal">&times;</button>
+      </div>
+      <div class="modal-body" style="padding:0;">
+        <div class="table-scroll" style="max-height:58dvh;">
+          <table>
+            <thead>
+              <tr><th style="width:44px;" class="col-center">No</th><th>Nama Peminjam</th><th class="col-center">Bulan</th><th class="col-center">Status</th><th class="col-right">Nominal</th></tr>
+            </thead>
+            <tbody id="detailModalBody"></tbody>
+            <tfoot id="detailModalFoot"></tfoot>
+          </table>
+        </div>
+      </div>
+      <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-modal="detailCardModal">Tutup</button></div>
+    </div>
+  </div>
+
+  <div id="receiptModal" class="backdrop">
+    <div class="modal-box" style="max-width:480px;">
+      <div class="modal-head"><h3 class="modal-title">Kuitansi Finansial Resmi</h3><button type="button" class="close-btn" data-close-modal="receiptModal">&times;</button></div>
+      <div id="receiptContent" class="modal-body">
+        <div id="receiptPreviewView" style="display:flex; flex-direction:column; gap:13px;">
+          <div class="detail-hero" style="justify-content:space-between;">
+            <div style="display:flex; align-items:center; gap:10px;">
+              <div id="receiptLogoBox" class="detail-avatar-lg">GZ</div>
+              <div><div id="receiptBrandTitle" style="font-size:15px; font-weight:800;">USAHA GEN Z</div><div style="font-size:11px; font-weight:700; color:var(--accent-text);">BUKTI TRANSAKSI RESMI</div></div>
+            </div>
+            <div style="text-align:right;">
+              <span class="badge badge-hadir">TERVALIDASI</span>
+              <div id="rcptNoRef" class="num-tab" style="font-size:11px; font-weight:700; color:var(--text-muted); margin-top:4px;">REF: #001</div>
+              <div id="rcptPrintTime" style="font-size:10.5px; color:var(--text-muted);">Dicetak: -</div>
+            </div>
+          </div>
+          <div class="rcpt-banner">Kuitansi Bukti Pinjaman &amp; Jasa Layanan (15%)</div>
+          <div>
+            <div class="info-line"><span style="color:var(--text-muted);">Nama Peminjam</span><strong id="rcptNama">-</strong></div>
+            <div class="info-line"><span style="color:var(--text-muted);">Bulan Periode</span><strong id="rcptBulan">-</strong></div>
+            <div class="info-line"><span style="color:var(--text-muted);">Tanggal Transaksi</span><strong id="rcptTgl" class="num-tab">-</strong></div>
+            <div class="info-line"><span style="color:var(--text-muted);">Catatan</span><span id="rcptCatatan" style="font-weight:600;">-</span></div>
+          </div>
+          <div class="rcpt-total-box">
+            <div class="rcpt-row"><span>Pokok Pinjaman</span><strong id="rcptNominalPinjaman" class="num-tab">Rp 0</strong></div>
+            <div class="rcpt-row"><span>Estimasi Jasa (15%)</span><strong id="rcptFee" class="num-tab" style="color:#34d399;">Rp 0</strong></div>
+            <div class="rcpt-grand">
+              <span style="font-size:12px; font-weight:700; letter-spacing:0.05em;">TOTAL KEWAJIBAN</span>
+              <strong id="rcptTotalTagihan" class="num-tab" style="font-size:20px; color:#ffffff;">Rp 0</strong>
+            </div>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:flex-end; gap:12px; padding-top:4px;">
+            <div style="font-size:12px;"><div style="color:var(--text-muted);">Verifikasi Sistem:</div><div style="font-weight:700; color:var(--accent-text); margin-top:2px;">&#9679; Tervalidasi Lokal &amp; Aman</div></div>
+            <div style="text-align:center; width:175px; padding:10px; background:var(--bg-subtle); border:1px solid var(--border); border-radius:11px;">
+              <div style="font-size:11px; color:var(--text-muted); font-weight:600;">Disetujui Oleh,</div>
+              <div id="rcptSignatureContainer" style="height:48px; display:flex; align-items:center; justify-content:center; margin:2px 0;"></div>
+              <div id="rcptAdminName" style="font-size:12px; font-weight:700; border-top:1px solid var(--border); padding-top:5px;">Imam Mohammed</div>
+            </div>
+          </div>
+        </div>
+        <div id="receiptExportState" style="display:none; text-align:center; padding:12px; flex-direction:column; gap:10px; align-items:center;"></div>
+      </div>
+      <div id="receiptDownloadFooter" class="modal-foot">
+        <button type="button" class="btn btn-ghost" data-close-modal="receiptModal">Tutup</button>
+        <button type="button" class="btn btn-primary" id="btnDownloadReceiptPNG">Unduh PNG</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL LOGIN ADMIN -->
+  <div id="adminLoginModal" class="backdrop" role="dialog" aria-modal="true" aria-labelledby="adminLoginTitle">
+    <div class="modal-box" style="max-width:440px;">
+      <div class="modal-head">
+        <div class="modal-title" id="adminLoginTitle">Login Admin (Akses Penuh)</div>
+        <button type="button" class="close-btn" data-close-modal="adminLoginModal">&times;</button>
+      </div>
+      <form id="adminLoginModalForm">
+        <div class="modal-body" style="display:flex; flex-direction:column; gap:12px;">
+          <div class="info-callout">Pengunjung link hanya dapat <strong>melihat data (Read-Only)</strong>. Masuk dengan akun Firebase Admin Anda untuk menambah, mengubah, melunasi, atau menghapus data.</div>
+          <div id="modalFirebaseConfigGroup" class="form-item" style="display:none;">
+            <label for="modalFirebaseConfigInput">Firebase Config (JSON)</label>
+            <textarea id="modalFirebaseConfigInput" class="field" rows="3" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}'></textarea>
+          </div>
+          <div class="form-item">
+            <label for="modalAdminEmail">Email Admin Firebase</label>
+            <input type="email" id="modalAdminEmail" required class="field" placeholder="admin@email.com" autocomplete="username">
+          </div>
+          <div class="form-item">
+            <label for="modalAdminPassword">Password Admin</label>
+            <input type="password" id="modalAdminPassword" required class="field" placeholder="••••••••" autocomplete="current-password">
+          </div>
+          <div id="adminLoginModalErr" style="font-size:12px; color:var(--salmon-text); font-weight:600; min-height:16px;"></div>
+        </div>
+        <div class="modal-foot" style="justify-content:space-between;">
+          <button type="button" class="btn btn-ghost btn-xs" id="btnModalResetPassword">Reset Password</button>
+          <div style="display:flex; gap:8px;">
+            <button type="button" class="btn btn-ghost" data-close-modal="adminLoginModal">Batal</button>
+            <button type="submit" class="btn btn-primary" id="btnModalAdminSubmit">Masuk Admin</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="notification" class="toast" role="status" aria-live="polite">
+    <span class="toast-dot"></span>
+    <div style="min-width:0;">
+      <span style="font-weight:700; font-size:12.5px; color:#34d399;" id="notifTitle">Notifikasi</span>
+      <span style="font-size:12.5px; color:#e2f0e8; margin-left:6px;" id="notifDesc">Pesan sistem</span>
+    </div>
+  </div>
+
+  <script defer src="./js/finance.js"></script>
+  <script defer src="./js/storage.js"></script>
+  <script defer src="./js/scheduler.js"></script>
+  <script defer src="./js/chart.js"></script>
+  <script defer src="./js/receipt.js"></script>
+  <script defer src="./js/gemini.js"></script>
+  <script defer src="./js/firebase.js"></script>
+  <script defer src="./js/app.js"></script>
 </body>
 </html>
