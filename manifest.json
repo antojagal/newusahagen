@@ -1,31 +1,31 @@
 {
-  "name": "Usaha GEN Z \u2014 Enterprise Finance",
-  "short_name": "Usaha GEN Z",
-  "description": "Aplikasi keuangan mikro, pencatatan pinjaman, pembagian jasa 15%, kuitansi PNG, dan asisten AI mandiri siap offline untuk Android & Web.",
+  "name": "Uwang — Buku Catatan Keuangan",
+  "short_name": "Uwang",
+  "description": "Aplikasi PWA pencatatan keuangan pribadi bertema buku tulis hand-drawn dengan maskot Tuan Krabs, offline-first IndexedDB, dan sync Google Drive.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait-primary",
-  "theme_color": "#2F6B55",
-  "background_color": "#F6F7F5",
-  "lang": "id",
-  "categories": [
-    "finance",
-    "business",
-    "productivity"
-  ],
+  "orientation": "any",
+  "background_color": "#FDF9EC",
+  "theme_color": "#FFE64D",
+  "lang": "id-ID",
   "icons": [
     {
-      "src": "./assets/icon-192.png",
+      "src": "./icons/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "./assets/icon-512.png",
+      "src": "./icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
     }
   ]
 }

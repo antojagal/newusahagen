@@ -1,25 +1,23 @@
-# Usaha GEN Z — Enterprise Finance (Standalone PWA)
+# Uwang — PWA Pencatatan Keuangan Pribadi
 
-Aplikasi Web App mandiri (*offline-first*) untuk manajemen pinjaman mikro, perhitungan otomatis jasa 15% (Pengelola 10%, Sedekah 3%, Dana Darurat 2%), kuitansi PNG resolusi tinggi, dan asisten AI finansial tanpa ketergantungan Google Spreadsheet maupun Google Apps Script.
+Aplikasi pencatatan keuangan pribadi bertema **buku tulis hand-drawn** dengan maskot **Tuan Krabs**, penyimpanan **IndexedDB offline-first**, sinkronisasi otomatis ke **Google Drive (`Data_Uwang_App`)**, kunci **PIN 5 digit**, serta **12 animasi micro-interaction ala anime**.
 
-## Fitur Utama
-- **100% Penyimpanan Lokal (`IndexedDB` + `localStorage` fallback)**: Data transaksi, periode bulan, pengaturan brand, logo, tanda tangan digital, dan log keamanan tersimpan langsung di perangkat.
-- **Backup & Restore `.json`**: Ekspor seluruh data ke file `.json` dan pulihkan kembali di perangkat lain.
-- **PIN 6-Digit + Maskot Kucing Interaktif**: PIN default `200299` (dapat diubah di menu Admin).
-- **Kuitansi PNG HD (2200×2640 px)**: Mendukung unduh langsung di browser, bridge native Median.co/GoNative, serta Web Share API ke WhatsApp/Galeri Android.
-- **Penjadwal Pengingat & Reset Harian**: Deteksi pergantian hari otomatis (*midnight rollover*) untuk pembaruan status jatuh tempo 30 hari, serta pengingat interval menit sisi klien.
+## Cara Deploy ke GitHub Pages (3 Langkah)
 
-## Cara Menjalankan Lokal
-Karena PWA menggunakan Service Worker, jalankan melalui server HTTP statis:
-```bash
-npx serve .
-# atau
-python -m http.server 8080
-```
-Lalu buka `http://localhost:8080`.
+1. **Upload Seluruh Isi Folder Ini ke Repositori GitHub**
+   - Buat repositori baru (misalnya `uwang-app`) dan unggah seluruh file (`index.html`, `manifest.json`, `service-worker.js`, folder `css/`, `js/`, `icons/`).
+   - Aktifkan **Settings → Pages → Source: Deploy from a branch (`main` / root)**.
+   - Aplikasi langsung aktif di `https://<username>.github.io/uwang-app/`.
 
-## Deployment & Pembungkusan Android
-- **GitHub Pages**: Unggah isi folder `usaha-gen-z/` ke repositori dan aktifkan GitHub Pages pada branch utama.
-- **PWABuilder**: Masukkan URL GitHub Pages Anda ke [PWABuilder](https://www.pwabuilder.com/) untuk menghasilkan Android `.apk` / `.aab` (TWA) berbasis `manifest.json` dan `sw.js`.
-- **Median.co**: Masukkan URL GitHub Pages Anda; aplikasi sudah mendukung `window.median.share.downloadFile` untuk pengunduhan kuitansi PNG dan backup `.json`.
-- **Android Studio WebView**: Gunakan `WebViewAssetLoader` (skema `https://appassets.androidplatform.net/assets/...`), aktifkan `domStorageEnabled = true` dan `databaseEnabled = true` pada `WebSettings`.
+2. **Siapkan Google OAuth Client ID (Untuk Sync Google Drive)**
+   - Buka [Google Cloud Console](https://console.cloud.google.com/) → buat/pilih project → aktifkan **Google Drive API**.
+   - Masuk ke **APIs & Services → Credentials → Create Credentials → OAuth client ID (Web application)**.
+   - Tambahkan URL GitHub Pages Anda (mis. `https://<username>.github.io`) pada bagian **Authorized JavaScript origins**.
+   - Salin **Client ID**, lalu buka menu **Pengaturan** di dalam aplikasi **Uwang** dan tempelkan pada kolom **Google OAuth Client ID** (atau isi langsung konstanta `DEFAULT_CLIENT_ID` di `js/drive-sync.js`).
+
+3. **Install di HP / Tablet / PC (Tanpa File .APK)**
+   - **Android & PC (Chrome/Edge):** Buka URL GitHub Pages, lalu klik tombol **"Install Aplikasi Uwang"** pada banner ajakan di bagian atas.
+   - **iPhone / iPad (Safari):** Ketuk ikon **Bagikan (Share)** lalu pilih **"Tambah ke Layar Utama"**.
+
+## PIN Bawaan
+- **PIN Default:** `12345` (dapat diubah kapan saja di menu **Pengaturan**).
