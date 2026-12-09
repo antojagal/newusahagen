@@ -1,4 +1,8 @@
 :root {
+  color-scheme: light;
+  --scroll-track: #EFF4F1;
+  --scroll-thumb: rgba(47, 107, 85, 0.28);
+  --scroll-thumb-hover: rgba(47, 107, 85, 0.48);
   /* Palette: Canvas Mist (60%) + Deep Sage (30%) + Warm Salmon (10%) */
   --bg-app: #F6F7F5;
   --bg-pattern: rgba(47, 107, 85, 0.045);
@@ -66,6 +70,10 @@
 }
 
 [data-theme="dark"] {
+  color-scheme: dark;
+  --scroll-track: #13201B;
+  --scroll-thumb: rgba(78, 168, 133, 0.34);
+  --scroll-thumb-hover: rgba(78, 168, 133, 0.56);
   --bg-app: #0B1310;
   --bg-pattern: rgba(78, 168, 133, 0.05);
   --bg-card: #13201B;
@@ -1400,7 +1408,8 @@ tfoot td {
   padding: 16px;
 }
 
-.backdrop.open {
+.backdrop.open,
+.backdrop.show {
   display: flex;
 }
 
@@ -2292,4 +2301,49 @@ td.no-print {
   gap: 12px;
   flex-wrap: wrap;
   box-shadow: var(--shadow-xs);
+}
+
+
+/* ==================== THEME-AWARE SCROLLBAR & VERSION PILL ==================== */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-thumb) var(--scroll-track);
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: var(--scroll-track);
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+  transition: background 0.2s ease;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--scroll-thumb-hover);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+.app-version-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  border: 1px solid var(--border);
+  vertical-align: middle;
 }
