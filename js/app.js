@@ -573,9 +573,7 @@
     if (logoImg && F.isSafeImageSrc(logoImg)) {
       iconHref = logoImg;
     } else {
-      const safeText = F.escapeHTML(String(logoText || 'GZ').slice(0, 5));
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#2F6B55"/><text x="32" y="40" font-family="sans-serif" font-size="24" font-weight="800" fill="#ffffff" text-anchor="middle">${safeText}</text></svg>`;
-      iconHref = 'data:image/svg+xml,' + encodeURIComponent(svg);
+      iconHref = './assets/icon-192.png';
     }
     document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]').forEach(link => {
       link.setAttribute('href', iconHref);
