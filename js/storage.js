@@ -316,6 +316,8 @@
     const F = getFinance();
     const state = await ensureState();
     const mergedSettings = Object.assign({}, DEFAULT_SETTINGS, state.settings, cloudData.settings || {}, {
+      pin: state.settings.pin || DEFAULT_SETTINGS.pin,
+      pinHash: state.settings.pinHash || '',
       geminiApiKey: state.settings.geminiApiKey || '',
       firebaseConfig: state.settings.firebaseConfig || null
     });
@@ -472,6 +474,7 @@
     state.loans.push(newRecord);
     state.meta.seededDemo = false;
     await persistAllState(state);
+    recordLocalAutoBackup(state, `Tambah: ${nama}`);
     return { success: true, record: cloneData(newRecord), message: 'Data peminjam berhasil ditambahkan.' };
   }
 
@@ -547,6 +550,7 @@
     }), state.loans[idx].no);
 
     await persistAllState(state);
+    recordLocalAutoBackup(state, `Lunas: ${state.loans[idx].nama}`);
     return { success: true, message: 'Status pinjaman berhasil diubah menjadi Lunas.' };
   }
 
@@ -583,6 +587,66 @@
     state.logs = logs.slice(0, 30);
     await persistAllState(state);
     return cloneData(state.logs);
+  }
+
+  const AUTO_BACKUP_KEY = 'gz_auto_backups_v1';
+  const MAX_LOCAL_AUTO_BACKUPS = 10;
+
+  function readLocalAutoBackups() {
+    try {
+      const raw = global.localStorage ? global.localStorage.getItem(AUTO_BACKUP_KEY) : null;
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function writeLocalAutoBackups(list) {
+    try {
+      if (global.localStorage) {
+        global.localStorage.setItem(AUTO_BACKUP_KEY, JSON.stringify(list.slice(0, MAX_LOCAL_AUTO_BACKUPS)));
+      }
+    } catch (_) {}
+  }
+
+  function recordLocalAutoBackup(state, reason) {
+    const snap = {
+      id: 'loc_' + Date.now(),
+      createdAt: new Date().toISOString(),
+      reason: String(reason || 'Transaksi otomatis'),
+      loansCount: Array.isArray(state.loans) ? state.loans.length : 0,
+      monthsCount: Array.isArray(state.months) ? state.months.length : 0,
+      months: cloneData(state.months || []),
+      loans: cloneData(state.loans || [])
+    };
+    const list = readLocalAutoBackups();
+    list.unshift(snap);
+    writeLocalAutoBackups(list);
+    return snap;
+  }
+
+  async function listLocalAutoBackups() {
+    return readLocalAutoBackups().map(item => ({
+      id: item.id,
+      createdAt: item.createdAt,
+      reason: item.reason,
+      loansCount: item.loansCount,
+      monthsCount: item.monthsCount
+    }));
+  }
+
+  async function restoreLocalAutoBackup(snapshotId) {
+    const F = getFinance();
+    const list = readLocalAutoBackups();
+    const target = list.find(s => s.id === snapshotId);
+    if (!target) throw new Error('Snapshot cadangan tidak ditemukan.');
+    const state = await ensureState();
+    state.loans = (target.loans || []).map((item, idx) => F.normalizeLoanRecord(item, idx + 1));
+    state.months = syncMonthsWithLoans(target.months || [], state.loans);
+    await persistAllState(state);
+    await addSecurityLog('RESTORE_SNAPSHOT', `Pulihkan snapshot otomatis (${state.loans.length} transaksi).`);
+    return { loansCount: state.loans.length, monthsCount: state.months.length };
   }
 
   async function exportBackupPayload(options) {
@@ -703,6 +767,9 @@
     DEFAULT_SETTINGS,
     init,
     getAppData,
+    applyCloudSnapshot,
+    listLocalAutoBackups,
+    restoreLocalAutoBackup,
     addMonth,
     addDebtor,
     editDebtor,

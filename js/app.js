@@ -47,7 +47,9 @@
     aiHistory: [],
     isAIProcessing: false,
     activeReceiptItem: null,
-    privacyMasked: false
+    privacyMasked: false,
+    isAdminMode: false,
+    lastCloudUpdatedAt: ''
   };
 
   /* -------------------- NOTIFICATIONS & CLIPBOARD -------------------- */
@@ -160,8 +162,41 @@
     $('sidebarOverlay').classList.remove('show');
   }
 
+  /* -------------------- ROLE ACCESS CONTROL (VIEWER VS ADMIN) -------------------- */
+  function applyRoleAccessUI() {
+    const isAdmin = Boolean(state.isAdminMode);
+    if (document.body) {
+      document.body.classList.toggle('read-only-mode', !isAdmin);
+    }
+    const pill = $('roleBadgePill');
+    if (pill) {
+      pill.textContent = isAdmin ? 'Admin Aktif' : 'Mode Lihat Saja';
+      pill.classList.toggle('is-admin', isAdmin);
+    }
+    const loginBtn = $('btnAdminLoginModal');
+    if (loginBtn) {
+      loginBtn.textContent = isAdmin ? 'Keluar Admin' : 'Login Admin';
+      loginBtn.classList.toggle('btn-primary', !isAdmin);
+      loginBtn.classList.toggle('btn-ghost', isAdmin);
+    }
+    if (!isAdmin && $('section-admin') && $('section-admin').style.display !== 'none') {
+      switchView('dashboard');
+    }
+  }
+
+  function requireAdminAccess(actionLabel) {
+    if (state.isAdminMode) return true;
+    showNotification('Mode Lihat Saja', `${actionLabel || 'Aksi ini'} hanya untuk Admin. Silakan Login Admin.`);
+    openAdminLoginModal();
+    return false;
+  }
+
   function switchView(view) {
     closeMobileSidebar();
+    if (view === 'admin' && !state.isAdminMode) {
+      openAdminLoginModal();
+      return;
+    }
     const views = {
       dashboard: ['Dashboard Pinjaman', 'Monitoring modal keluar, piutang beredar, dan jatuh tempo'],
       keuntungan: ['Keuntungan & Sedekah', 'Rincian alokasi jasa 15% (Pengelola 10%, Sedekah 3%, Darurat 2%)'],
@@ -283,7 +318,7 @@
   }
 
   function observeScrollReveal() {
-    const targets = document.querySelectorAll('.kpi-card, .panel, .m-loan-card, #loanTableBody tr');
+    const targets = document.querySelectorAll('.kpi-card, .panel, .m-loan-card');
     if (!targets.length) return;
 
     if (!('IntersectionObserver' in global)) {
@@ -632,6 +667,7 @@
 
   async function saveAdminConfig(event) {
     event.preventDefault();
+    if (!requireAdminAccess('Ubah pengaturan Admin')) return;
     const updates = {
       adminName: $('adminNameInput').value.trim() || Storage.DEFAULT_SETTINGS.adminName,
       logoText: $('logoTextInput').value.trim().slice(0, 5) || Storage.DEFAULT_SETTINGS.logoText,
@@ -649,7 +685,7 @@
       $('logoImageInput').value = '';
       $('adminSignatureInput').value = '';
       loadAdminConfigUI();
-      pushLocalToFirebase(true);
+      await pushLocalToFirebase(true, 'Update Identitas Admin');
       showNotification('Tersimpan', 'Identitas aplikasi berhasil diperbarui di perangkat.');
     } catch (err) {
       showNotification('Gagal', err.message);
@@ -657,6 +693,7 @@
   }
 
   async function clearAdminAsset(fieldKey) {
+    if (!requireAdminAccess('Reset aset Admin')) return;
     const updates = {};
     updates[fieldKey] = '';
     state.settings = await Storage.updateSettings(updates);
@@ -665,6 +702,7 @@
   }
 
   async function changePinAction() {
+    if (!requireAdminAccess('Ubah PIN')) return;
     const oldPin = $('oldPinInput').value.trim();
     const newPin = $('newPinInput').value.trim();
     const validOld = await Storage.verifyPinAgainstSettings(oldPin, state.settings);
@@ -721,6 +759,7 @@
     }
     renderSecurityLogs();
     updateGeminiStatusUI();
+    renderAutoBackupList();
   }
 
   function renderSecurityLogs() {
@@ -871,6 +910,21 @@
     $('pillCountTempo').textContent = `Jatuh Tempo: ${m.countTempo}`;
     $('pillCountTotal').textContent = `Total: ${state.currentMonthData.length}`;
 
+    if ($('printFeeTotal')) $('printFeeTotal').textContent = formatKpiMoney(m.fee);
+    if ($('printFeePengelola')) $('printFeePengelola').textContent = formatKpiMoney(m.pengelola);
+    if ($('printFeeSedekah')) $('printFeeSedekah').textContent = formatKpiMoney(m.sedekah);
+    if ($('printFeeDarurat')) $('printFeeDarurat').textContent = formatKpiMoney(m.darurat);
+    if ($('printSummaryCount')) {
+      $('printSummaryCount').textContent = `${state.currentMonthData.length} transaksi terdata pada periode ${selectedMonth === 'ALL' ? 'Semua Bulan' : 'Bulan ' + selectedMonth}.`;
+    }
+    if ($('printAdminNameFooter')) {
+      $('printAdminNameFooter').textContent = (state.settings && state.settings.adminName) || Storage.DEFAULT_SETTINGS.adminName;
+    }
+    if ($('printAdminSigBox')) {
+      const sig = F.isSafeImageSrc(state.settings && state.settings.adminSignature) ? state.settings.adminSignature : Receipt.DEFAULT_SIGNATURE_SVG;
+      $('printAdminSigBox').innerHTML = `<img src="${sig}" alt="Tanda Tangan" style="max-height:30pt; max-width:110pt; object-fit:contain;">`;
+    }
+
     renderUrgentOverdueBanner(m.overdueItems);
 
     $('searchInput').value = '';
@@ -903,7 +957,7 @@
             <div style="font-size:13px; font-weight:800; color:var(--text-primary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:130px;">${F.escapeHTML(item.nama)}</div>
             <div class="num-tab" style="font-size:11.5px; font-weight:700; color:var(--sakit-text);">Rp ${F.formatRupiah(c.total)}</div>
           </div>
-          <div style="display:flex; gap:5px;">
+          <div class="admin-only-action" style="display:flex; gap:5px;">
             <button type="button" class="btn btn-ghost btn-xs" style="padding:0 8px;" data-action="copy-wa" data-id="${F.escapeHTML(item.id)}">WA</button>
             <a href="${F.escapeHTML(waUrl)}" target="_blank" rel="noopener" class="btn btn-ghost btn-xs" style="padding:0 8px; text-decoration:none;" title="Buka WhatsApp">Kirim</a>
             <button type="button" class="btn btn-primary btn-xs" style="padding:0 9px;" data-action="paid" data-id="${F.escapeHTML(item.id)}">Lunas</button>
@@ -1151,6 +1205,7 @@
   }
 
   function openAddModal() {
+    if (!requireAdminAccess('Tambah peminjam')) return;
     closeMobileSidebar();
     $('debtorForm').reset();
     const todayIso = F.toIsoDate(new Date());
@@ -1168,6 +1223,7 @@
   }
 
   async function submitNewMonth() {
+    if (!requireAdminAccess('Tambah periode bulan')) return;
     const val = $('newMonthInput').value.trim();
     if (!val) {
       showNotification('Perhatian', 'Masukkan nama periode bulan terlebih dahulu.');
@@ -1187,6 +1243,7 @@
 
   async function submitDebtorForm(e) {
     e.preventDefault();
+    if (!requireAdminAccess('Simpan data peminjam')) return;
     const links = [...$('addEvidenceContainer').querySelectorAll('input[type="url"]')]
       .map(inp => inp.value.trim())
       .filter(Boolean);
@@ -1211,8 +1268,9 @@
       });
       closeModalById('addDebtorModal');
       showNotification('Tersimpan', 'Data peminjam baru berhasil disimpan ke perangkat.');
+      const namaBaru = $('inputNama').value.trim();
       await loadData(false);
-      pushLocalToFirebase(true);
+      await pushLocalToFirebase(true, `Tambah: ${namaBaru}`);
     } catch (err) {
       showNotification('Gagal', err.message);
     } finally {
@@ -1222,6 +1280,7 @@
   }
 
   function openEditModal(loanId) {
+    if (!requireAdminAccess('Ubah data peminjam')) return;
     const item = findLoanById(loanId);
     if (!item) return;
     $('editLoanId').value = item.id;
@@ -1245,6 +1304,7 @@
 
   async function submitEditForm(e) {
     e.preventDefault();
+    if (!requireAdminAccess('Simpan perubahan')) return;
     const links = [...$('editEvidenceContainer').querySelectorAll('input[type="url"]')]
       .map(inp => inp.value.trim())
       .filter(Boolean);
@@ -1271,8 +1331,10 @@
         evidence: links
       });
       closeModalById('editDebtorModal');
+      const namaEdit = $('editNama').value.trim();
       showNotification('Diperbarui', res.message);
       await loadData(false);
+      await pushLocalToFirebase(true, `Ubah: ${namaEdit}`);
     } catch (err) {
       showNotification('Gagal', err.message);
     } finally {
@@ -1282,17 +1344,20 @@
   }
 
   async function markPaid(loanId) {
+    if (!requireAdminAccess('Tandai lunas')) return;
+    const item = findLoanById(loanId);
     try {
       await Storage.markAsPaid(loanId);
       showNotification('Lunas', 'Status pinjaman diubah menjadi Lunas.');
       await loadData(false);
-      pushLocalToFirebase(true);
+      await pushLocalToFirebase(true, `Lunas: ${item ? item.nama : loanId}`);
     } catch (err) {
       showNotification('Gagal', err.message);
     }
   }
 
   function openDeleteModal(loanId) {
+    if (!requireAdminAccess('Hapus data')) return;
     const item = findLoanById(loanId);
     if (!item) return;
     state.deleteTargetId = item.id;
@@ -1301,17 +1366,19 @@
   }
 
   async function confirmDeleteLoan() {
+    if (!requireAdminAccess('Hapus data')) return;
     if (!state.deleteTargetId) return;
     const btn = $('confirmDeleteBtn');
     btn.textContent = 'Menghapus...';
     btn.disabled = true;
     try {
+      const targetItem = findLoanById(state.deleteTargetId);
       await Storage.deleteDebtor(state.deleteTargetId);
       state.deleteTargetId = null;
       closeModalById('deleteModal');
       showNotification('Dihapus', 'Data pinjaman berhasil dihapus permanen.');
       await loadData(false);
-      pushLocalToFirebase(true);
+      await pushLocalToFirebase(true, `Hapus: ${targetItem ? targetItem.nama : 'Debitur'}`);
     } catch (err) {
       showNotification('Gagal', err.message);
     } finally {
@@ -1345,8 +1412,8 @@
       </div>
       <div style="display:flex; flex-wrap:wrap; gap:8px; padding-top:4px;">
         <button type="button" class="btn btn-primary btn-xs" style="flex:1;" data-detail-action="receipt" data-id="${safeId}">Buka Kuitansi</button>
-        <button type="button" class="btn btn-ghost btn-xs" style="flex:1;" data-detail-action="edit" data-id="${safeId}">Ubah Data</button>
-        ${!c.isPaid ? `<button type="button" class="btn btn-sage btn-xs" style="flex:1;" data-detail-action="paid" data-id="${safeId}">Tandai Lunas</button>` : ''}
+        <button type="button" class="btn btn-ghost btn-xs admin-only-action" style="flex:1;" data-detail-action="edit" data-id="${safeId}">Ubah Data</button>
+        ${!c.isPaid ? `<button type="button" class="btn btn-sage btn-xs admin-only-action" style="flex:1;" data-detail-action="paid" data-id="${safeId}">Tandai Lunas</button>` : ''}
       </div>
     `;
     openModalById('borrowerDetailModal');
@@ -1595,7 +1662,7 @@
               <div style="font-size:13.5px; font-weight:700;">${idx + 1}. ${F.escapeHTML(item.nama)}</div>
               <div class="num-tab" style="font-size:12px; color:var(--sakit-text); font-weight:600;">Total: Rp ${F.formatRupiah(c.total)} (${F.escapeHTML(item.bulan)})</div>
             </div>
-            <div style="display:flex; gap:6px; flex-shrink:0;">
+            <div class="admin-only-action" style="display:flex; gap:6px; flex-shrink:0;">
               <button type="button" class="btn btn-primary btn-xs" data-action="copy-wa" data-id="${F.escapeHTML(item.id)}">Salin WA</button>
               <a href="${F.escapeHTML(waUrl)}" target="_blank" rel="noopener" class="btn btn-ghost btn-xs" style="text-decoration:none;">Buka WA</a>
             </div>
@@ -1706,12 +1773,13 @@
   }
 
   async function importBackupAction(file) {
+    if (!requireAdminAccess('Pulihkan backup JSON')) return;
     if (!file) return;
     try {
       const text = await readFileAsText(file);
       const res = await Storage.importBackupPayload(text);
       await loadData(false);
-      pushLocalToFirebase(true);
+      await pushLocalToFirebase(true, 'Restore JSON');
       showNotification('Restore Berhasil', `${res.loansCount} transaksi & ${res.monthsCount} bulan dipulihkan.`);
     } catch (err) {
       showNotification('Restore Gagal', err.message);
@@ -1721,6 +1789,7 @@
   }
 
   async function confirmClearDatabase() {
+    if (!requireAdminAccess('Kosongkan database')) return;
     try {
       await Storage.clearLoansData();
       closeModalById('confirmResetDbModal');
@@ -1732,6 +1801,7 @@
   }
 
   async function restoreDemoDatabase() {
+    if (!requireAdminAccess('Muat data demo')) return;
     try {
       const res = await Storage.restoreDemoData();
       await loadData(false);
@@ -1739,6 +1809,67 @@
     } catch (err) {
       showNotification('Gagal', err.message);
     }
+  }
+
+  let cachedCloudBackups = [];
+
+  async function renderAutoBackupList() {
+    const listEl = $('autoBackupList');
+    if (!listEl) return;
+
+    const localList = (Storage && typeof Storage.listLocalAutoBackups === 'function')
+      ? await Storage.listLocalAutoBackups()
+      : [];
+
+    let cloudList = [];
+    if (Firebase && Firebase.getCurrentUser() && navigator.onLine && typeof Firebase.listCloudBackups === 'function') {
+      try {
+        cloudList = await Firebase.listCloudBackups();
+      } catch (_) {
+        cloudList = [];
+      }
+    }
+    cachedCloudBackups = cloudList;
+
+    if (!localList.length && !cloudList.length) {
+      listEl.innerHTML = '<div class="empty-msg" style="padding:10px;">Belum ada snapshot otomatis. Snapshot otomatis dibuat setiap transaksi baru/perubahan data.</div>';
+      return;
+    }
+
+    const fmt = iso => {
+      try {
+        return new Date(iso).toLocaleString('id-ID', {
+          day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'
+        });
+      } catch (_) {
+        return String(iso || '');
+      }
+    };
+
+    const rows = [];
+    cloudList.forEach((snap, idx) => {
+      rows.push(`
+        <div class="auto-backup-item">
+          <div style="min-width:0; flex:1;">
+            <div style="font-weight:700; color:var(--text-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${F.escapeHTML(snap.reason || 'Snapshot Cloud')}</div>
+            <div style="font-size:11px; color:var(--text-muted);">${F.escapeHTML(fmt(snap.createdAt))} • ${Number(snap.loansCount) || 0} transaksi • <span style="color:var(--sage-text); font-weight:700;">Cloud</span></div>
+          </div>
+          <button type="button" class="btn btn-ghost btn-xs" data-restore-cloud="${idx}">Pulihkan</button>
+        </div>
+      `);
+    });
+    localList.forEach(snap => {
+      rows.push(`
+        <div class="auto-backup-item">
+          <div style="min-width:0; flex:1;">
+            <div style="font-weight:700; color:var(--text-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${F.escapeHTML(snap.reason || 'Snapshot Lokal')}</div>
+            <div style="font-size:11px; color:var(--text-muted);">${F.escapeHTML(fmt(snap.createdAt))} • ${Number(snap.loansCount) || 0} transaksi • <span>Perangkat</span></div>
+          </div>
+          <button type="button" class="btn btn-ghost btn-xs" data-restore-local="${F.escapeHTML(snap.id)}">Pulihkan</button>
+        </div>
+      `);
+    });
+    listEl.innerHTML = rows.join('');
   }
 
   /* -------------------- SCHEDULER PREFERENCES -------------------- */
@@ -1831,13 +1962,13 @@
     if ($('mq-add')) $('mq-add').addEventListener('click', openAddModal);
     if ($('mq-print')) $('mq-print').addEventListener('click', () => $('btnPrintReport') && $('btnPrintReport').click());
     if ($('mq-sync')) $('mq-sync').addEventListener('click', () => $('btnSyncLocal') && $('btnSyncLocal').click());
-    if ($('mq-admin')) $('mq-admin').addEventListener('click', () => switchView('admin'));
+    if ($('mq-admin')) $('mq-admin').addEventListener('click', () => state.isAdminMode ? switchView('admin') : openAdminLoginModal());
 
     // Mobile horizontal swipe between main tabs
     (function bindSwipeNav() {
       const ws = document.querySelector('.workspace-body');
       if (!ws) return;
-      const order = ['dashboard', 'keuntungan', 'ai', 'admin'];
+      const order = state.isAdminMode ? ['dashboard', 'keuntungan', 'ai', 'admin'] : ['dashboard', 'keuntungan', 'ai'];
       let sx = 0, sy = 0;
       ws.addEventListener('touchstart', (e) => {
         if (window.innerWidth >= 768 || !e.touches || e.touches.length !== 1) return;
@@ -1865,9 +1996,19 @@
 
     // Header actions
     $('monthFilter').addEventListener('change', onMonthChange);
-    $('btnSyncLocal').addEventListener('click', () => loadData(true));
+    $('btnSyncLocal').addEventListener('click', async () => {
+      await pullFirebaseToLocal(true);
+      await loadData(true);
+    });
     $('btnPrintReport').addEventListener('click', () => {
       try {
+        if ($('section-dashboard') && $('section-dashboard').style.display === 'none') {
+          switchView('dashboard');
+        }
+        document.querySelectorAll('.fade-in-scroll').forEach(el => el.classList.add('is-visible'));
+        if ($('printDate')) {
+          $('printDate').textContent = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+        }
         global.print();
         if (global.self !== global.top) {
           showNotification('Info Cetak PDF', 'Preview iframe membatasi dialog cetak browser. Gunakan versi GitHub Pages/browser penuh untuk ekspor PDF.');
@@ -1915,15 +2056,17 @@
       const item = findLoanById(id);
 
       if (action === 'detail') openBorrowerDetail(id);
-      else if (action === 'paid') markPaid(id);
       else if (action === 'receipt') openReceipt(id);
       else if (action === 'evidence') openEvidenceModal(id);
+      else if (action === 'paid') markPaid(id);
       else if (action === 'edit') openEditModal(id);
       else if (action === 'delete') openDeleteModal(id);
       else if (action === 'wa' && item) {
+        if (!requireAdminAccess('Kirim penagihan WhatsApp')) return;
         const msg = F.buildWAMessage(item, state.settings.brandTitle);
         global.open(F.buildWhatsAppUrl(msg), '_blank', 'noopener');
       } else if (action === 'copy-wa' && item) {
+        if (!requireAdminAccess('Salin pesan penagihan')) return;
         const msg = F.buildWAMessage(item, state.settings.brandTitle);
         copyText(msg, 'Pesan Disalin', `Template penagihan ${item.nama} siap ditempel di WhatsApp.`);
       }
@@ -1964,7 +2107,7 @@
     });
 
     // CRUD Forms
-    $('btnOpenNewMonth').addEventListener('click', () => openModalById('newMonthModal'));
+    $('btnOpenNewMonth').addEventListener('click', () => { if (requireAdminAccess('Tambah periode bulan')) openModalById('newMonthModal'); });
     $('btnSubmitNewMonth').addEventListener('click', submitNewMonth);
     $('btnAddNewEvidenceLink').addEventListener('click', () => createEvidenceInputRow('addEvidenceContainer', ''));
     $('btnAddEditLink').addEventListener('click', () => createEvidenceInputRow('editEvidenceContainer', ''));
@@ -1982,7 +2125,7 @@
     $('btnDownloadReceiptPNG').addEventListener('click', downloadReceiptPNG);
 
     // AI Tab
-    $('geminiEngineBadge').addEventListener('click', () => switchView('admin'));
+    $('geminiEngineBadge').addEventListener('click', () => { if (state.isAdminMode) switchView('admin'); else openAdminLoginModal(); });
     $('btnResetAIChat').addEventListener('click', resetAIChat);
     document.querySelectorAll('[data-ai-prompt]').forEach(chip => {
       chip.addEventListener('click', () => {
@@ -2039,6 +2182,37 @@
     $('btnSeedDemoData').addEventListener('click', restoreDemoDatabase);
     $('btnClearAllData').addEventListener('click', () => openModalById('confirmResetDbModal'));
     $('confirmResetDbBtn').addEventListener('click', confirmClearDatabase);
+    if ($('btnRefreshAutoBackups')) {
+      $('btnRefreshAutoBackups').addEventListener('click', renderAutoBackupList);
+    }
+    if ($('autoBackupList')) {
+      $('autoBackupList').addEventListener('click', async e => {
+        const localBtn = e.target.closest('[data-restore-local]');
+        const cloudBtn = e.target.closest('[data-restore-cloud]');
+        if (!localBtn && !cloudBtn) return;
+        if (!requireAdminAccess('Pulihkan snapshot cadangan')) return;
+        try {
+          if (localBtn) {
+            const snapId = localBtn.getAttribute('data-restore-local');
+            const res = await Storage.restoreLocalAutoBackup(snapId);
+            await loadData(false);
+            await pushLocalToFirebase(true, 'Pulihkan Snapshot Lokal');
+            showNotification('Snapshot Dipulihkan', `${res.loansCount} transaksi berhasil dipulihkan.`);
+          } else if (cloudBtn) {
+            const idx = Number(cloudBtn.getAttribute('data-restore-cloud'));
+            const snap = cachedCloudBackups[idx];
+            if (!snap) return;
+            await Storage.applyCloudSnapshot(snap);
+            await loadData(false);
+            await pushLocalToFirebase(true, 'Pulihkan Snapshot Cloud');
+            showNotification('Snapshot Cloud Dipulihkan', `${(snap.loans || []).length} transaksi berhasil dipulihkan.`);
+          }
+          renderAutoBackupList();
+        } catch (err) {
+          showNotification('Gagal Pulihkan', err.message);
+        }
+      });
+    }
 
     // Scheduler & Reminders
     $('reminderIntervalSelect').addEventListener('change', saveReminderScheduleUI);
@@ -2126,6 +2300,29 @@
     });
   }
 
+  function getEffectiveFirebaseConfig() {
+    if (!Firebase) return null;
+    if (typeof Firebase.getEffectiveConfig === 'function') {
+      return Firebase.getEffectiveConfig(state.settings && state.settings.firebaseConfig);
+    }
+    return state.settings && state.settings.firebaseConfig;
+  }
+
+  function openAdminLoginModal() {
+    const errEl = $('adminLoginModalErr');
+    if (errEl) errEl.textContent = '';
+    const cfgGroup = $('modalFirebaseConfigGroup');
+    const cfgInput = $('modalFirebaseConfigInput');
+    const effCfg = getEffectiveFirebaseConfig();
+    if (cfgGroup) {
+      cfgGroup.style.display = effCfg ? 'none' : 'flex';
+    }
+    if (cfgInput && state.settings && state.settings.firebaseConfig) {
+      cfgInput.value = JSON.stringify(state.settings.firebaseConfig, null, 2);
+    }
+    openModalById('adminLoginModal');
+  }
+
   function updateFirebaseStatusUI(user) {
     const badge = $('firebaseStatusBadge');
     const syncText = $('syncStatusText');
@@ -2134,11 +2331,12 @@
     const btnReset = $('btnFirebaseReset');
     const btnLogout = $('btnFirebaseLogout');
     const btnSyncNow = $('btnFirebaseSyncNow');
-    const cfg = state.settings && state.settings.firebaseConfig;
+    const cfg = getEffectiveFirebaseConfig();
 
     if (!cfg) {
       if (badge) badge.textContent = 'Lokal Saja';
-      if (emailLabel) emailLabel.textContent = 'Isi Firebase Config untuk mengaktifkan sync cloud';
+      if (syncText) syncText.textContent = `${state.loans.length} Transaksi • Lokal Aktif`;
+      if (emailLabel) emailLabel.textContent = 'Isi apiKey / Firebase Config untuk mengaktifkan sync cloud';
       if (btnLogin) btnLogin.style.display = 'inline-flex';
       if (btnReset) btnReset.style.display = 'inline-flex';
       if (btnLogout) btnLogout.style.display = 'none';
@@ -2146,18 +2344,19 @@
       return;
     }
 
+    const online = navigator.onLine;
     if (user) {
-      const online = navigator.onLine;
-      if (badge) badge.textContent = online ? 'Tersinkron Online' : 'Offline — Antre Sync';
-      if (syncText) syncText.textContent = online ? `${state.loans.length} Transaksi • Cloud Aktif` : `${state.loans.length} Transaksi • Mode Offline`;
-      if (emailLabel) emailLabel.textContent = `Masuk sebagai: ${user.email || 'Admin'}`;
+      if (badge) badge.textContent = online ? 'Admin Tersinkron' : 'Offline — Antre Sync';
+      if (syncText) syncText.textContent = online ? `${state.loans.length} Transaksi • Cloud Admin` : `${state.loans.length} Transaksi • Mode Offline`;
+      if (emailLabel) emailLabel.textContent = `Masuk sebagai Admin: ${user.email || 'Admin'}`;
       if (btnLogin) btnLogin.style.display = 'none';
       if (btnReset) btnReset.style.display = 'none';
       if (btnLogout) btnLogout.style.display = 'inline-flex';
       if (btnSyncNow) btnSyncNow.style.display = 'inline-flex';
     } else {
-      if (badge) badge.textContent = 'Menunggu Login';
-      if (emailLabel) emailLabel.textContent = 'Firebase siap — silakan masuk sebagai Admin';
+      if (badge) badge.textContent = online ? 'Siaran Publik Aktif' : 'Offline — Lokal';
+      if (syncText) syncText.textContent = online ? `${state.loans.length} Transaksi • Live Sync` : `${state.loans.length} Transaksi • Mode Offline`;
+      if (emailLabel) emailLabel.textContent = 'Mode Lihat Saja — data otomatis sinkron dari Cloud';
       if (btnLogin) btnLogin.style.display = 'inline-flex';
       if (btnReset) btnReset.style.display = 'inline-flex';
       if (btnLogout) btnLogout.style.display = 'none';
@@ -2165,16 +2364,21 @@
     }
   }
 
-  async function pushLocalToFirebase(silent) {
-    if (!Firebase || !state.settings.firebaseConfig) return;
+  async function pushLocalToFirebase(silent, backupReason) {
+    const cfg = getEffectiveFirebaseConfig();
+    if (!Firebase || !cfg) return;
     if (!navigator.onLine || !Firebase.getCurrentUser()) {
       updateFirebaseStatusUI(Firebase.getCurrentUser());
       return;
     }
     try {
-      const res = await Firebase.syncUp(state);
+      const res = await Firebase.syncUp(state, {
+        createBackup: Boolean(backupReason),
+        reason: backupReason || ''
+      });
       if (res.synced) {
         updateFirebaseStatusUI(Firebase.getCurrentUser());
+        if (res.backedUp) renderAutoBackupList();
         if (!silent) showNotification('Cloud Tersinkron', `${res.count} transaksi tersimpan ke Firestore.`);
       }
     } catch (err) {
@@ -2182,16 +2386,27 @@
     }
   }
 
+  async function applyRemotePublicSnapshot(remote, silent) {
+    if (!remote || !remote.synced) return false;
+    if (remote.updatedAt && remote.updatedAt === state.lastCloudUpdatedAt) return false;
+    if ((remote.loans && remote.loans.length > 0) || (remote.months && remote.months.length > 0)) {
+      state.lastCloudUpdatedAt = remote.updatedAt || String(Date.now());
+      await Storage.applyCloudSnapshot(remote);
+      await loadData(false);
+      if (!silent) showNotification('Data Diperbarui', 'Snapshot terbaru dari Firestore dimuat.');
+      return true;
+    }
+    return false;
+  }
+
   async function pullFirebaseToLocal(silent) {
-    if (!Firebase || !Firebase.getCurrentUser() || !navigator.onLine) return;
+    const cfg = getEffectiveFirebaseConfig();
+    if (!Firebase || !cfg || !navigator.onLine) return;
     try {
-      const remote = await Firebase.syncDown();
-      if (remote.synced && ((remote.loans && remote.loans.length > 0) || (remote.months && remote.months.length > 0))) {
-        await Storage.applyCloudSnapshot(remote);
-        await loadData(false);
-        if (!silent) showNotification('Data Diperbarui', 'Snapshot terbaru dari Firestore dimuat.');
-      } else if (state.loans.length > 0) {
-        await pushLocalToFirebase(true);
+      const remote = await Firebase.syncDownPublic();
+      const applied = await applyRemotePublicSnapshot(remote, silent);
+      if (!applied && Firebase.getCurrentUser() && state.loans.length > 0) {
+        await pushLocalToFirebase(true, 'Inisialisasi Cloud');
       }
       updateFirebaseStatusUI(Firebase.getCurrentUser());
     } catch (err) {
@@ -2205,16 +2420,34 @@
     if (cfgBox && state.settings.firebaseConfig) {
       cfgBox.value = JSON.stringify(state.settings.firebaseConfig, null, 2);
     }
+    const effCfg = getEffectiveFirebaseConfig();
     updateFirebaseStatusUI(null);
-    if (!state.settings.firebaseConfig) return;
+    if (!effCfg) return;
 
     try {
-      const initRes = await Firebase.init(state.settings.firebaseConfig);
+      const initRes = await Firebase.init(effCfg);
       if (initRes.ready) {
+        const curUser = Firebase.getCurrentUser();
+        state.isAdminMode = Boolean(curUser);
+        applyRoleAccessUI();
+        updateFirebaseStatusUI(curUser);
+
         Firebase.onAuthChanged(async (user) => {
+          state.isAdminMode = Boolean(user);
+          applyRoleAccessUI();
           updateFirebaseStatusUI(user);
-          if (user) await pullFirebaseToLocal(true);
+          if (user) {
+            await pullFirebaseToLocal(true);
+            renderAutoBackupList();
+          }
         });
+
+        await pullFirebaseToLocal(true);
+        if (typeof Firebase.subscribePublicUpdates === 'function') {
+          Firebase.subscribePublicUpdates(async (snap) => {
+            await applyRemotePublicSnapshot(snap, true);
+          });
+        }
       }
     } catch (err) {
       console.warn('[GZApp] Init Firebase ditunda:', err.message);
@@ -2223,8 +2456,92 @@
 
   function bindFirebaseControls() {
     if (!Firebase) return;
+
+    if ($('btnAdminLoginModal')) {
+      $('btnAdminLoginModal').addEventListener('click', async () => {
+        if (state.isAdminMode) {
+          await Firebase.signOut();
+          state.isAdminMode = false;
+          applyRoleAccessUI();
+          updateFirebaseStatusUI(null);
+          showNotification('Keluar Admin', 'Anda kembali ke Mode Lihat Saja.');
+        } else {
+          openAdminLoginModal();
+        }
+      });
+    }
+
+    if ($('adminLoginModalForm')) {
+      $('adminLoginModalForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const errEl = $('adminLoginModalErr');
+        if (errEl) errEl.textContent = '';
+
+        const cfgInput = $('modalFirebaseConfigInput');
+        if (cfgInput && cfgInput.value.trim()) {
+          const parsed = Firebase.normalizeConfig(cfgInput.value.trim());
+          if (!parsed) {
+            if (errEl) errEl.textContent = 'Format Firebase Config JSON tidak valid.';
+            return;
+          }
+          state.settings = await Storage.updateSettings({ firebaseConfig: parsed });
+        }
+
+        const effCfg = getEffectiveFirebaseConfig();
+        if (!effCfg) {
+          if (errEl) errEl.textContent = 'Firebase Config (apiKey & projectId) belum diisi.';
+          return;
+        }
+
+        const btn = $('btnModalAdminSubmit');
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = 'Memproses...';
+        }
+        try {
+          await Firebase.init(effCfg);
+          const user = await Firebase.signIn($('modalAdminEmail').value, $('modalAdminPassword').value);
+          $('modalAdminPassword').value = '';
+          state.isAdminMode = true;
+          applyRoleAccessUI();
+          closeModalById('adminLoginModal');
+          updateFirebaseStatusUI(user);
+          await pullFirebaseToLocal(true);
+          renderAutoBackupList();
+          showNotification('Admin Aktif', `Masuk sebagai ${user.email}. Semua fitur pengeditan aktif.`);
+        } catch (err) {
+          if (errEl) errEl.textContent = err.message || 'Login Admin gagal.';
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = 'Masuk Admin';
+          }
+        }
+      });
+    }
+
+    if ($('btnModalResetPassword')) {
+      $('btnModalResetPassword').addEventListener('click', async () => {
+        const errEl = $('adminLoginModalErr');
+        if (errEl) errEl.textContent = '';
+        try {
+          const effCfg = getEffectiveFirebaseConfig();
+          if (!effCfg) {
+            if (errEl) errEl.textContent = 'Isi Firebase Config terlebih dahulu.';
+            return;
+          }
+          await Firebase.init(effCfg);
+          await Firebase.sendPasswordReset($('modalAdminEmail').value);
+          showNotification('Email Terkirim', 'Link reset password telah dikirim ke email Admin.');
+        } catch (err) {
+          if (errEl) errEl.textContent = err.message;
+        }
+      });
+    }
+
     if ($('btnSaveFirebaseConfig')) {
       $('btnSaveFirebaseConfig').addEventListener('click', async () => {
+        if (!requireAdminAccess('Simpan Firebase Config')) return;
         const raw = $('firebaseConfigInput').value.trim();
         const cfg = raw ? Firebase.normalizeConfig(raw) : null;
         if (raw && !cfg) {
@@ -2239,15 +2556,19 @@
     if ($('btnFirebaseLogin')) {
       $('btnFirebaseLogin').addEventListener('click', async () => {
         try {
-          if (!state.settings.firebaseConfig) {
+          const effCfg = getEffectiveFirebaseConfig();
+          if (!effCfg) {
             showNotification('Perhatian', 'Simpan Firebase Config terlebih dahulu.');
             return;
           }
-          await Firebase.init(state.settings.firebaseConfig);
+          await Firebase.init(effCfg);
           const user = await Firebase.signIn($('fbEmailInput').value, $('fbPasswordInput').value);
           $('fbPasswordInput').value = '';
+          state.isAdminMode = true;
+          applyRoleAccessUI();
           updateFirebaseStatusUI(user);
           await pullFirebaseToLocal(false);
+          renderAutoBackupList();
           showNotification('Login Berhasil', `Terhubung ke Firestore sebagai ${user.email}.`);
         } catch (err) {
           showNotification('Login Gagal', err.message);
@@ -2257,11 +2578,12 @@
     if ($('btnFirebaseReset')) {
       $('btnFirebaseReset').addEventListener('click', async () => {
         try {
-          if (!state.settings.firebaseConfig) {
+          const effCfg = getEffectiveFirebaseConfig();
+          if (!effCfg) {
             showNotification('Perhatian', 'Simpan Firebase Config terlebih dahulu.');
             return;
           }
-          await Firebase.init(state.settings.firebaseConfig);
+          await Firebase.init(effCfg);
           await Firebase.sendPasswordReset($('fbEmailInput').value);
           showNotification('Email Terkirim', 'Link reset password telah dikirim ke email Admin (memiliki batas kedaluwarsa).');
         } catch (err) {
@@ -2272,16 +2594,20 @@
     if ($('btnFirebaseLogout')) {
       $('btnFirebaseLogout').addEventListener('click', async () => {
         await Firebase.signOut();
+        state.isAdminMode = false;
+        applyRoleAccessUI();
         updateFirebaseStatusUI(null);
-        showNotification('Keluar', 'Sesi Firebase Admin ditutup. Data tetap aman di perangkat.');
+        showNotification('Keluar', 'Sesi Firebase Admin ditutup. Anda kembali ke Mode Lihat Saja.');
       });
     }
     if ($('btnFirebaseSyncNow')) {
-      $('btnFirebaseSyncNow').addEventListener('click', () => pushLocalToFirebase(false));
+      $('btnFirebaseSyncNow').addEventListener('click', () => pushLocalToFirebase(false, 'Sinkron Manual Admin'));
     }
     global.addEventListener('online', () => {
       if (Firebase && Firebase.getCurrentUser()) {
         pushLocalToFirebase(true);
+      } else {
+        pullFirebaseToLocal(true);
       }
     });
     global.addEventListener('offline', () => {
@@ -2291,6 +2617,7 @@
 
   async function bootstrap() {
     $('currentYearFooter').textContent = new Date().getFullYear();
+    applyRoleAccessUI();
     bindEvents();
 
     if (safeSessionGet('gz_authenticated') === 'true') {

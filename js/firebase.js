@@ -1,7 +1,7 @@
 /**
- * Usaha GEN Z — Firebase Cloud Sync & Single-Admin Auth Module
- * Loads Firebase SDK lazily only when firebaseConfig is provided and online,
- * keeping 100% offline-first IndexedDB speed and zero startup blocking.
+ * Usaha GEN Z — Firebase Cloud Sync, Public Read-Only Feed & Admin Auth Module
+ * - Public visitors (GitHub link) automatically read live data from `public/usaha_gen_z` (Read-Only).
+ * - Only authenticated Admin (Firebase Auth) can write data and create rolling cloud auto-backups.
  */
 (function (global) {
   'use strict';
@@ -13,12 +13,26 @@
     `https://www.gstatic.com/firebasejs/${SDK_VERSION}/firebase-firestore-compat.js`
   ];
 
+  // Isi apiKey dari Firebase Console Anda agar semua perangkat langsung sinkron otomatis tanpa input ulang:
+  const EMBEDDED_FIREBASE_CONFIG = {
+    apiKey: 'AIzaSyBN9OqyuLea9F3z8cgUekXyC1KKGzFOw2o',
+    authDomain: 'usaha-gen-z.firebaseapp.com',
+    projectId: 'usaha-gen-z',
+    appId: '1:641826404711:web:c659bd15488e318a08b42'
+  };
+
+  const PUBLIC_ROOT_COL = 'public';
+  const PUBLIC_DOC_ID = 'usaha_gen_z';
+  const MAX_CLOUD_BACKUPS = 10;
+
   let sdkLoaded = false;
   let sdkLoadPromise = null;
   let appInstance = null;
   let authInstance = null;
   let dbInstance = null;
   let currentConfigKey = '';
+  let publicUnsubLoans = null;
+  let publicUnsubMeta = null;
 
   function normalizeConfig(raw) {
     if (!raw) return null;
@@ -39,6 +53,12 @@
     const appId = String(obj.appId || '').trim();
     if (!apiKey || !projectId) return null;
     return { apiKey, authDomain, projectId, appId };
+  }
+
+  function getEffectiveConfig(savedConfig) {
+    const embedded = normalizeConfig(EMBEDDED_FIREBASE_CONFIG);
+    if (embedded) return embedded;
+    return normalizeConfig(savedConfig);
   }
 
   function loadScript(src) {
@@ -82,7 +102,7 @@
   }
 
   async function init(rawConfig) {
-    const cfg = normalizeConfig(rawConfig);
+    const cfg = getEffectiveConfig(rawConfig);
     if (!cfg) return { ready: false, reason: 'unconfigured' };
 
     const ok = await ensureSDK();
@@ -103,7 +123,7 @@
 
       try {
         await dbInstance.enablePersistence({ synchronizeTabs: true });
-      } catch (err) {
+      } catch (_) {
         // Ignore persistence errors in multi-tab or restricted contexts
       }
     }
@@ -146,43 +166,24 @@
     await authInstance.signOut();
   }
 
-  async function syncUp(localState) {
-    if (!dbInstance || !authInstance || !authInstance.currentUser) {
-      return { synced: false, reason: 'not_authenticated' };
-    }
-    const uid = authInstance.currentUser.uid;
-    const userRef = dbInstance.collection('users').doc(uid);
-
-    const rawSettings = (localState && localState.settings && typeof localState.settings === 'object') ? localState.settings : {};
-    const safeLogo = typeof rawSettings.logoImage === 'string' && rawSettings.logoImage.length <= 400000 ? rawSettings.logoImage : '';
-    const safeSig = typeof rawSettings.adminSignature === 'string' && rawSettings.adminSignature.length <= 400000 ? rawSettings.adminSignature : '';
-    const safeSettings = {
-      brandTitle: String(rawSettings.brandTitle || 'USAHA GEN Z'),
-      logoText: String(rawSettings.logoText || 'GZ'),
-      adminName: String(rawSettings.adminName || 'Imam Mohammed'),
+  function buildPublicSettings(rawSettings) {
+    const s = (rawSettings && typeof rawSettings === 'object') ? rawSettings : {};
+    const safeLogo = typeof s.logoImage === 'string' && s.logoImage.length <= 400000 ? s.logoImage : '';
+    const safeSig = typeof s.adminSignature === 'string' && s.adminSignature.length <= 400000 ? s.adminSignature : '';
+    return {
+      brandTitle: String(s.brandTitle || 'USAHA GEN Z'),
+      logoText: String(s.logoText || 'GZ'),
+      adminName: String(s.adminName || 'Imam Mohammed'),
       logoImage: safeLogo,
       adminSignature: safeSig,
-      pin: typeof rawSettings.pin === 'string' ? rawSettings.pin : '',
-      pinHash: typeof rawSettings.pinHash === 'string' ? rawSettings.pinHash : '',
-      theme: String(rawSettings.theme || 'light'),
-      sidebarCollapsed: Boolean(rawSettings.sidebarCollapsed),
-      geminiModel: String(rawSettings.geminiModel || 'gemini-3.8-flash'),
-      reminderIntervalMinutes: Number(rawSettings.reminderIntervalMinutes) || 0,
-      notificationsEnabled: Boolean(rawSettings.notificationsEnabled),
-      lastDailyCheckDate: String(rawSettings.lastDailyCheckDate || '')
+      theme: String(s.theme || 'light'),
+      geminiModel: String(s.geminiModel || 'gemini-3.8-flash'),
+      lastDailyCheckDate: String(s.lastDailyCheckDate || '')
     };
+  }
 
-    const safeMonths = (Array.isArray(localState.months) ? localState.months : [])
-      .map(m => String(m || '').trim())
-      .filter(Boolean);
-
-    await userRef.collection('meta').doc('appState').set({
-      months: safeMonths,
-      settings: safeSettings,
-      updatedAt: new Date().toISOString()
-    }, { merge: true });
-
-    const sanitizeLoan = loan => ({
+  function sanitizeLoan(loan) {
+    return {
       id: String(loan.id || ''),
       no: Number(loan.no) || 0,
       bulan: String(loan.bulan || ''),
@@ -200,12 +201,34 @@
       evidence: Array.isArray(loan.evidence) ? loan.evidence.map(u => String(u || '')).filter(Boolean) : [],
       createdAt: String(loan.createdAt || ''),
       updatedAt: String(loan.updatedAt || '')
-    });
+    };
+  }
 
-    // Batch upsert loans & remove deleted ones
-    const loansCol = userRef.collection('loans');
+  function sanitizeMonths(months) {
+    return (Array.isArray(months) ? months : []).map(m => String(m || '').trim()).filter(Boolean);
+  }
+
+  async function syncUp(localState, options) {
+    if (!dbInstance || !authInstance || !authInstance.currentUser) {
+      return { synced: false, reason: 'not_authenticated' };
+    }
+    const opts = options || {};
+    const uid = authInstance.currentUser.uid;
+    const publicRef = dbInstance.collection(PUBLIC_ROOT_COL).doc(PUBLIC_DOC_ID);
+    const safeSettings = buildPublicSettings(localState.settings);
+    const safeMonths = sanitizeMonths(localState.months);
+    const safeLoans = (localState.loans || []).map(sanitizeLoan);
+    const nowIso = new Date().toISOString();
+
+    await publicRef.collection('meta').doc('appState').set({
+      months: safeMonths,
+      settings: safeSettings,
+      updatedAt: nowIso
+    }, { merge: true });
+
+    const loansCol = publicRef.collection('loans');
     const remoteSnap = await loansCol.get();
-    const localIds = new Set((localState.loans || []).map(l => String(l.id)));
+    const localIds = new Set(safeLoans.map(l => String(l.id)));
 
     const batch = dbInstance.batch();
     remoteSnap.forEach(doc => {
@@ -213,23 +236,53 @@
         batch.delete(doc.ref);
       }
     });
-    (localState.loans || []).forEach(loan => {
-      batch.set(loansCol.doc(String(loan.id)), sanitizeLoan(loan));
+    safeLoans.forEach(loan => {
+      batch.set(loansCol.doc(String(loan.id)), loan);
     });
     await batch.commit();
 
-    return { synced: true, count: (localState.loans || []).length };
+    // Rolling cloud auto-backup under Admin's private users/{uid}/backups
+    if (opts.createBackup) {
+      const backupsCol = dbInstance.collection('users').doc(uid).collection('backups');
+      const snapId = 'bkp_' + Date.now();
+      await backupsCol.doc(snapId).set({
+        id: snapId,
+        createdAt: nowIso,
+        reason: String(opts.reason || 'Transaksi baru'),
+        loansCount: safeLoans.length,
+        monthsCount: safeMonths.length,
+        months: safeMonths,
+        loans: safeLoans,
+        settings: safeSettings
+      });
+
+      try {
+        const allSnaps = await backupsCol.orderBy('createdAt', 'desc').get();
+        if (allSnaps.size > MAX_CLOUD_BACKUPS) {
+          const delBatch = dbInstance.batch();
+          let idx = 0;
+          allSnaps.forEach(doc => {
+            if (idx >= MAX_CLOUD_BACKUPS) delBatch.delete(doc.ref);
+            idx += 1;
+          });
+          await delBatch.commit();
+        }
+      } catch (_) {
+        // Ignore pruning index warnings
+      }
+    }
+
+    return { synced: true, count: safeLoans.length, backedUp: Boolean(opts.createBackup) };
   }
 
-  async function syncDown() {
-    if (!dbInstance || !authInstance || !authInstance.currentUser) {
-      return { synced: false, reason: 'not_authenticated' };
+  async function syncDownPublic() {
+    if (!dbInstance) {
+      return { synced: false, reason: 'not_initialized' };
     }
-    const uid = authInstance.currentUser.uid;
-    const userRef = dbInstance.collection('users').doc(uid);
+    const publicRef = dbInstance.collection(PUBLIC_ROOT_COL).doc(PUBLIC_DOC_ID);
     const [metaDoc, loansSnap] = await Promise.all([
-      userRef.collection('meta').doc('appState').get(),
-      userRef.collection('loans').get()
+      publicRef.collection('meta').doc('appState').get(),
+      publicRef.collection('loans').get()
     ]);
 
     const loans = [];
@@ -245,8 +298,53 @@
     };
   }
 
+  function subscribePublicUpdates(onUpdate) {
+    unsubscribePublicUpdates();
+    if (!dbInstance || typeof onUpdate !== 'function') return;
+
+    const publicRef = dbInstance.collection(PUBLIC_ROOT_COL).doc(PUBLIC_DOC_ID);
+    let debounceTimer = null;
+    const trigger = () => {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(async () => {
+        try {
+          const snap = await syncDownPublic();
+          if (snap.synced) onUpdate(snap);
+        } catch (_) {}
+      }, 250);
+    };
+
+    publicUnsubLoans = publicRef.collection('loans').onSnapshot(trigger, () => {});
+    publicUnsubMeta = publicRef.collection('meta').doc('appState').onSnapshot(trigger, () => {});
+  }
+
+  function unsubscribePublicUpdates() {
+    if (typeof publicUnsubLoans === 'function') {
+      publicUnsubLoans();
+      publicUnsubLoans = null;
+    }
+    if (typeof publicUnsubMeta === 'function') {
+      publicUnsubMeta();
+      publicUnsubMeta = null;
+    }
+  }
+
+  async function listCloudBackups() {
+    if (!dbInstance || !authInstance || !authInstance.currentUser) return [];
+    const uid = authInstance.currentUser.uid;
+    const snap = await dbInstance.collection('users').doc(uid).collection('backups')
+      .orderBy('createdAt', 'desc')
+      .limit(MAX_CLOUD_BACKUPS)
+      .get();
+    const list = [];
+    snap.forEach(doc => list.push(doc.data()));
+    return list;
+  }
+
   global.GZFirebase = Object.freeze({
+    EMBEDDED_FIREBASE_CONFIG,
     normalizeConfig,
+    getEffectiveConfig,
     init,
     getCurrentUser,
     onAuthChanged,
@@ -254,6 +352,10 @@
     sendPasswordReset,
     signOut,
     syncUp,
-    syncDown
+    syncDownPublic,
+    syncDown: syncDownPublic,
+    subscribePublicUpdates,
+    unsubscribePublicUpdates,
+    listCloudBackups
   });
 })(window);
