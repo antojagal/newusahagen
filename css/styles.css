@@ -1782,41 +1782,240 @@ tfoot td {
 }
 
 /* ==================== PRINT STYLES ==================== */
-.print-table-header {
+.print-table-header,
+.print-summary-footer {
   display: none;
 }
 
+@page {
+  size: A4 portrait;
+  margin: 10mm;
+}
+
 @media print {
+  :root,
+  [data-theme="dark"] {
+    --bg-app: #FFFFFF !important;
+    --bg-card: #FFFFFF !important;
+    --bg-subtle: #F8FAFC !important;
+    --text-primary: #0F172A !important;
+    --text-secondary: #334155 !important;
+    --text-muted: #64748B !important;
+    --border: #CBD5E1 !important;
+    --border-strong: #94A3B8 !important;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
   .no-print,
   .sidebar,
+  .sidebar-overlay,
   .workspace-header,
   .mobile-bottom-nav,
   .mobile-quick-actions,
-  .pin-gate {
+  .pin-gate,
+  .backdrop,
+  .notification,
+  .pwa-install-banner,
+  #section-keuntungan,
+  #section-ai,
+  #section-admin {
     display: none !important;
   }
 
-  body {
+  html,
+  body,
+  #mainAppWrapper,
+  .app-shell,
+  .main-area,
+  .workspace-body,
+  #section-dashboard {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
     background: #FFFFFF !important;
-    color: #18221E !important;
+    color: #0F172A !important;
   }
 
-  .app-shell {
-    padding: 0;
-    display: block;
+  .fade-in-scroll {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
   }
 
   .print-table-header {
-    display: block;
-    margin-bottom: 14px;
+    display: flex !important;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 12pt;
+    padding-bottom: 8pt;
+    margin-bottom: 10pt;
+    border-bottom: 1.5pt solid #1E4637;
   }
 
-  .desktop-table-wrap {
+  .kpi-grid {
+    display: grid !important;
+    grid-template-columns: 1.45fr 1fr 1fr 1fr 1fr !important;
+    gap: 6pt !important;
+    margin: 0 0 10pt 0 !important;
+    width: 100% !important;
+  }
+
+  .kpi-card,
+  .kpi-card.hero-omzet {
+    padding: 7pt 8pt !important;
+    border-radius: 6pt !important;
+    border: 0.75pt solid #CBD5E1 !important;
+    background: #FFFFFF !important;
+    color: #0F172A !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .kpi-card.hero-omzet {
+    background: #F1F6F3 !important;
+    border-color: #2F6B55 !important;
+  }
+
+  .kpi-card.hero-omzet * {
+    color: #0F172A !important;
+  }
+
+  .kpi-num {
+    font-size: 11pt !important;
+    margin: 3pt 0 !important;
+  }
+
+  .kpi-label {
+    font-size: 7.5pt !important;
+  }
+
+  .kpi-chip,
+  .kpi-sub,
+  .hero-ratio-wrap,
+  .mini-pills {
+    font-size: 7pt !important;
+  }
+
+  .panel {
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0.75pt solid #CBD5E1 !important;
+    border-radius: 6pt !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+  }
+
+  .desktop-table-wrap,
+  .table-scroll {
     display: block !important;
+    width: 100% !important;
+    overflow: visible !important;
   }
 
   .mobile-loan-list {
     display: none !important;
+  }
+
+  table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    font-size: 8.2pt !important;
+    table-layout: auto !important;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  tfoot {
+    display: table-footer-group;
+  }
+
+  tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  th,
+  td {
+    padding: 4.5pt 5.5pt !important;
+    border-bottom: 0.5pt solid #CBD5E1 !important;
+    white-space: normal !important;
+  }
+
+  thead th {
+    background: #F1F5F9 !important;
+    color: #0F172A !important;
+    font-weight: 800 !important;
+    border-bottom: 1pt solid #64748B !important;
+  }
+
+  tfoot td {
+    background: #F8FAFC !important;
+    font-weight: 800 !important;
+    border-top: 1pt solid #64748B !important;
+  }
+
+  .avatar {
+    display: none !important;
+  }
+
+  .member-cell {
+    min-width: 0 !important;
+  }
+
+  .member-link {
+    font-size: 8.2pt !important;
+    font-weight: 700 !important;
+    color: #0F172A !important;
+  }
+
+  .print-summary-footer {
+    display: grid !important;
+    grid-template-columns: 1.4fr 1fr;
+    gap: 10pt;
+    margin-top: 10pt;
+    width: 100%;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .print-box {
+    border: 0.75pt solid #CBD5E1;
+    border-radius: 6pt;
+    padding: 8pt 10pt;
+    background: #F8FAFC !important;
+  }
+
+  .print-box-title {
+    font-size: 8.5pt;
+    font-weight: 800;
+    color: #1E4637;
+    margin-bottom: 5pt;
+    text-transform: uppercase;
+  }
+
+  .print-kv {
+    display: flex;
+    justify-content: space-between;
+    font-size: 8.2pt;
+    padding: 2pt 0;
+    border-bottom: 0.5pt dashed #CBD5E1;
+  }
+
+  .print-kv:last-child {
+    border-bottom: none;
   }
 }
 
@@ -2346,4 +2545,52 @@ td.no-print {
   color: var(--accent-text);
   border: 1px solid var(--border);
   vertical-align: middle;
+}
+
+
+/* ==================== READ-ONLY VIEWER VS ADMIN MODE ==================== */
+.role-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: var(--salmon-soft);
+  color: var(--salmon-text);
+  border: 1px solid var(--sakit-border);
+  white-space: nowrap;
+}
+
+.role-pill.is-admin {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  border-color: var(--hadir-border);
+}
+
+body.read-only-mode #btnNewDebtorSidebar,
+body.read-only-mode #mb-fab-add,
+body.read-only-mode #mq-add,
+body.read-only-mode #btnOpenNewMonth,
+body.read-only-mode #nav-admin,
+body.read-only-mode #top-nav-admin,
+body.read-only-mode #mb-nav-admin,
+body.read-only-mode [data-action="paid"],
+body.read-only-mode [data-action="edit"],
+body.read-only-mode [data-action="delete"],
+body.read-only-mode .admin-only-action {
+  display: none !important;
+}
+
+.auto-backup-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 11px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  font-size: 12px;
 }
