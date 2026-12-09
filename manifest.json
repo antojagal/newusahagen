@@ -1,5 +1,5 @@
 {
-  "name": "Usaha GEN Z — Enterprise Finance",
+  "name": "Usaha GEN Z \u2014 Enterprise Finance",
   "short_name": "Usaha GEN Z",
   "description": "Aplikasi keuangan mikro, pencatatan pinjaman, pembagian jasa 15%, kuitansi PNG, dan asisten AI mandiri siap offline untuk Android & Web.",
   "start_url": "./index.html",
@@ -26,12 +26,6 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
-    },
-    {
-      "src": "./assets/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
     }
   ]
 }
