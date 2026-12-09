@@ -585,7 +585,7 @@
   function loadAdminConfigUI() {
     const s = state.settings || Storage.DEFAULT_SETTINGS;
     const adminName = s.adminName || Storage.DEFAULT_SETTINGS.adminName;
-    const logoImage = s.logoImage || '';
+    const logoImage = F.isSafeImageSrc(s.logoImage) ? s.logoImage : '';
     const logoText = s.logoText || Storage.DEFAULT_SETTINGS.logoText;
     const brandTitle = s.brandTitle || Storage.DEFAULT_SETTINGS.brandTitle;
     const adminSig = F.isSafeImageSrc(s.adminSignature) ? s.adminSignature : Receipt.DEFAULT_SIGNATURE_SVG;
@@ -601,7 +601,7 @@
 
     const logoHTML = logoImage ? `<img src="${logoImage}" alt="Logo">` : F.escapeHTML(logoText);
     $('sidebarBrandMark').innerHTML = logoHTML;
-    updateBrowserIcons(logoImg, logoText, brandTitle);
+    updateBrowserIcons(logoImage, logoText, brandTitle);
     $('adminLogoPreview').innerHTML = logoHTML;
     if ($('adminSignaturePreview')) {
       $('adminSignaturePreview').innerHTML = `<img src="${adminSig}" alt="Preview Tanda Tangan">`;
@@ -618,6 +618,17 @@
       reader.onload = e => resolve(e.target.result);
       reader.onerror = () => reject(new Error(`Gagal membaca file ${file.name}`));
       reader.readAsDataURL(file);
+    });
+  }
+
+  function readFileAsText(file) {
+    if (!file) return Promise.reject(new Error('File tidak ditemukan.'));
+    if (typeof file.text === 'function') return file.text();
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = e => resolve(String(e.target.result || ''));
+      reader.onerror = () => reject(new Error(`Gagal membaca file ${file.name}`));
+      reader.readAsText(file);
     });
   }
 
@@ -640,6 +651,7 @@
       $('logoImageInput').value = '';
       $('adminSignatureInput').value = '';
       loadAdminConfigUI();
+      pushLocalToFirebase(true);
       showNotification('Tersimpan', 'Identitas aplikasi berhasil diperbarui di perangkat.');
     } catch (err) {
       showNotification('Gagal', err.message);
@@ -1100,11 +1112,17 @@
 
   /* -------------------- MODALS & CRUD -------------------- */
   function openModalById(id) {
-    $(id)?.classList.add('show');
+    const el = $(id);
+    if (!el) return;
+    el.classList.add('open');
+    el.classList.add('show');
   }
 
   function closeModalById(id) {
-    $(id)?.classList.remove('show');
+    const el = $(id);
+    if (!el) return;
+    el.classList.remove('open');
+    el.classList.remove('show');
   }
 
   function findLoanById(id) {
@@ -1196,6 +1214,7 @@
       closeModalById('addDebtorModal');
       showNotification('Tersimpan', 'Data peminjam baru berhasil disimpan ke perangkat.');
       await loadData(false);
+      pushLocalToFirebase(true);
     } catch (err) {
       showNotification('Gagal', err.message);
     } finally {
@@ -1269,6 +1288,7 @@
       await Storage.markAsPaid(loanId);
       showNotification('Lunas', 'Status pinjaman diubah menjadi Lunas.');
       await loadData(false);
+      pushLocalToFirebase(true);
     } catch (err) {
       showNotification('Gagal', err.message);
     }
@@ -1293,6 +1313,7 @@
       closeModalById('deleteModal');
       showNotification('Dihapus', 'Data pinjaman berhasil dihapus permanen.');
       await loadData(false);
+      pushLocalToFirebase(true);
     } catch (err) {
       showNotification('Gagal', err.message);
     } finally {
@@ -1689,9 +1710,10 @@
   async function importBackupAction(file) {
     if (!file) return;
     try {
-      const text = await file.text();
+      const text = await readFileAsText(file);
       const res = await Storage.importBackupPayload(text);
       await loadData(false);
+      pushLocalToFirebase(true);
       showNotification('Restore Berhasil', `${res.loansCount} transaksi & ${res.monthsCount} bulan dipulihkan.`);
     } catch (err) {
       showNotification('Restore Gagal', err.message);
@@ -1846,7 +1868,16 @@
     // Header actions
     $('monthFilter').addEventListener('change', onMonthChange);
     $('btnSyncLocal').addEventListener('click', () => loadData(true));
-    $('btnPrintReport').addEventListener('click', () => global.print());
+    $('btnPrintReport').addEventListener('click', () => {
+      try {
+        global.print();
+        if (global.self !== global.top) {
+          showNotification('Info Cetak PDF', 'Preview iframe membatasi dialog cetak browser. Gunakan versi GitHub Pages/browser penuh untuk ekspor PDF.');
+        }
+      } catch (err) {
+        showNotification('Gagal Cetak', err.message || 'Browser memblokir dialog cetak.');
+      }
+    });
 
     // KPI card details
     document.querySelectorAll('[data-card-detail]').forEach(el => {

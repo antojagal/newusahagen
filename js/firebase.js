@@ -153,16 +153,54 @@
     const uid = authInstance.currentUser.uid;
     const userRef = dbInstance.collection('users').doc(uid);
 
-    const sanitize = val => JSON.parse(JSON.stringify(val === undefined ? null : val));
-    const safeSettings = sanitize(localState.settings || {});
-    delete safeSettings.geminiApiKey;
-    delete safeSettings.firebaseConfig;
+    const rawSettings = (localState && localState.settings && typeof localState.settings === 'object') ? localState.settings : {};
+    const safeLogo = typeof rawSettings.logoImage === 'string' && rawSettings.logoImage.length <= 400000 ? rawSettings.logoImage : '';
+    const safeSig = typeof rawSettings.adminSignature === 'string' && rawSettings.adminSignature.length <= 400000 ? rawSettings.adminSignature : '';
+    const safeSettings = {
+      brandTitle: String(rawSettings.brandTitle || 'USAHA GEN Z'),
+      logoText: String(rawSettings.logoText || 'GZ'),
+      adminName: String(rawSettings.adminName || 'Imam Mohammed'),
+      logoImage: safeLogo,
+      adminSignature: safeSig,
+      pin: typeof rawSettings.pin === 'string' ? rawSettings.pin : '',
+      pinHash: typeof rawSettings.pinHash === 'string' ? rawSettings.pinHash : '',
+      theme: String(rawSettings.theme || 'light'),
+      sidebarCollapsed: Boolean(rawSettings.sidebarCollapsed),
+      geminiModel: String(rawSettings.geminiModel || 'gemini-3.8-flash'),
+      reminderIntervalMinutes: Number(rawSettings.reminderIntervalMinutes) || 0,
+      notificationsEnabled: Boolean(rawSettings.notificationsEnabled),
+      lastDailyCheckDate: String(rawSettings.lastDailyCheckDate || '')
+    };
+
+    const safeMonths = (Array.isArray(localState.months) ? localState.months : [])
+      .map(m => String(m || '').trim())
+      .filter(Boolean);
 
     await userRef.collection('meta').doc('appState').set({
-      months: sanitize(Array.isArray(localState.months) ? localState.months : []),
+      months: safeMonths,
       settings: safeSettings,
       updatedAt: new Date().toISOString()
     }, { merge: true });
+
+    const sanitizeLoan = loan => ({
+      id: String(loan.id || ''),
+      no: Number(loan.no) || 0,
+      bulan: String(loan.bulan || ''),
+      tgl: String(loan.tgl || ''),
+      tglIso: String(loan.tglIso || ''),
+      jatuhTempo: String(loan.jatuhTempo || ''),
+      jatuhTempoIso: String(loan.jatuhTempoIso || ''),
+      nama: String(loan.nama || ''),
+      pinjaman: Number(loan.pinjaman) || 0,
+      jasa: Number(loan.jasa) || 0,
+      total: Number(loan.total) || 0,
+      isPaid: Boolean(loan.isPaid),
+      paidAt: loan.paidAt ? String(loan.paidAt) : '',
+      catatan: String(loan.catatan || ''),
+      evidence: Array.isArray(loan.evidence) ? loan.evidence.map(u => String(u || '')).filter(Boolean) : [],
+      createdAt: String(loan.createdAt || ''),
+      updatedAt: String(loan.updatedAt || '')
+    });
 
     // Batch upsert loans & remove deleted ones
     const loansCol = userRef.collection('loans');
@@ -176,7 +214,7 @@
       }
     });
     (localState.loans || []).forEach(loan => {
-      batch.set(loansCol.doc(String(loan.id)), sanitize(loan));
+      batch.set(loansCol.doc(String(loan.id)), sanitizeLoan(loan));
     });
     await batch.commit();
 
