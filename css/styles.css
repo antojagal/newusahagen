@@ -1616,6 +1616,14 @@ tfoot td {
   .workspace-header {
     border-radius: 22px;
     padding: 12px 14px;
+    flex-wrap: wrap;
+    gap: 10px;
+    overflow: hidden;
+  }
+
+  .header-left {
+    width: 100%;
+    min-width: 0;
   }
 
   .page-subtitle {
@@ -1624,32 +1632,58 @@ tfoot td {
 
   .header-controls {
     width: 100%;
-    justify-content: space-between;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .header-controls .role-pill,
+  .header-controls #btnAdminLoginModal {
+    height: 30px;
+    padding: 0 10px;
+    font-size: 11px;
   }
 
   .header-controls .field {
-    flex: 1;
+    flex: 1 1 140px;
+    min-width: 0;
+    height: 36px;
+  }
+
+  .header-controls #btnSyncLocal,
+  .header-controls #btnPrintReport {
+    height: 36px;
+    flex-shrink: 0;
   }
 
   .kpi-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
   }
 
   .kpi-card {
     grid-column: span 1;
+    min-width: 0;
     padding: 14px;
     border-radius: 18px;
   }
 
   .kpi-card.hero-omzet {
     grid-column: span 2;
+    grid-row: span 1;
     padding: 18px;
     border-radius: 22px;
   }
 
+  .kpi-top {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
   .kpi-num {
-    font-size: 16px;
+    font-size: 15px;
+    word-break: break-word;
   }
 
   .kpi-grid-4,
