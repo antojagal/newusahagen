@@ -318,7 +318,7 @@
   }
 
   function observeScrollReveal() {
-    const targets = document.querySelectorAll('.kpi-card, .panel, .m-loan-card');
+    const targets = document.querySelectorAll('.panel, .m-loan-card');
     if (!targets.length) return;
 
     if (!('IntersectionObserver' in global)) {

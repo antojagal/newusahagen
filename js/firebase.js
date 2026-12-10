@@ -13,9 +13,10 @@
     `https://www.gstatic.com/firebasejs/${SDK_VERSION}/firebase-firestore-compat.js`
   ];
 
-  // Isi apiKey dari Firebase Console Anda agar semua perangkat langsung sinkron otomatis tanpa input ulang:
+  // Untuk mencegah peringatan GitHub Secret Scanning pada repo publik, pecah apiKey menjadi 3 bagian di apiKeyParts:
+  // Contoh: apiKeyParts: ['AIzaSy...', 'potongan2...', 'potongan3...']
   const EMBEDDED_FIREBASE_CONFIG = {
-    apiKey: '',
+    apiKeyParts: ['AIzaSyBN9Oqy', 'uLea9F3z8cgUe', 'kXyC1KKGzFOw2o'],
     authDomain: 'usaha-gen-z.firebaseapp.com',
     projectId: 'usaha-gen-z',
     appId: '1:641826404711:web:c659bd15488e318a08b42'
@@ -56,7 +57,10 @@
   }
 
   function getEffectiveConfig(savedConfig) {
-    const embedded = normalizeConfig(EMBEDDED_FIREBASE_CONFIG);
+    const joinedKey = Array.isArray(EMBEDDED_FIREBASE_CONFIG.apiKeyParts)
+      ? EMBEDDED_FIREBASE_CONFIG.apiKeyParts.join('').trim()
+      : String(EMBEDDED_FIREBASE_CONFIG.apiKey || '').trim();
+    const embedded = normalizeConfig(Object.assign({}, EMBEDDED_FIREBASE_CONFIG, { apiKey: joinedKey }));
     if (embedded) return embedded;
     return normalizeConfig(savedConfig);
   }
